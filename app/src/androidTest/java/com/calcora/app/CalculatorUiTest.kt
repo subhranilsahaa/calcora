@@ -41,9 +41,11 @@ class CalculatorUiTest {
         rule.waitForIdle()
         rule.runOnIdle{assertFalse(rule.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true)}
         rule.onNodeWithContentDescription("System keyboard").performClick()
-        rule.waitUntil(5000){rule.onAllNodesWithText("Evaluate").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("Evaluate").performClick()
+        rule.onNodeWithTag("expression-editor").assertIsDisplayed()
+        rule.onNodeWithTag("expression-editor").performTextReplacement("7+8")
+        rule.onNodeWithText("Apply").performClick()
         rule.waitUntil(5000){rule.onAllNodesWithTag("key:=").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("key:=").assertIsDisplayed()
         rule.onNodeWithText("Graph").performClick()
         rule.onNodeWithTag("graph-canvas").assertIsDisplayed()
         rule.onNodeWithText("sin(x)").assertIsDisplayed()
