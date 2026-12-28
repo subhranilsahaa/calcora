@@ -1,0 +1,16 @@
+Calcora: independently implemented Kotlin and Jetpack Compose application.
+
+Computer algebra: Symja matheclipse-core 3.1.1, © Symja contributors,
+distributed under GNU LGPL v3. No modifications to Symja's source code are
+included. Original source and release: https://github.com/axkr/symja_android_library
+Exact version source artifacts are also available from Maven Central
+(https://central.sonatype.com/artifact/org.matheclipse/matheclipse-core/3.1.1).
+To build Calcora against a modified compatible Symja library, replace the
+matheclipse-core dependency in app/build.gradle.kts with a local compatible
+JAR or local Maven artifact and rebuild the APK. Complete Calcora application
+source and build instructions: https://github.com/subhranilsahaa/calcora .
+LGPL and GPL license texts are included in this directory.
+
+Apache Commons Math: Apache Software Foundation, Apache License 2.0.
+AndroidX, Compose, Kotlin: respective contributors, Apache License 2.0.
+ML Kit recognition: Google ML Kit terms, https://developers.google.com/ml-kit/terms.
