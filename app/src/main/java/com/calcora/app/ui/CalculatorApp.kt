@@ -3,165 +3,270 @@ package com.calcora.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.ShowChart
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Backspace
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-private enum class Page(val label:String){ CALCULATOR("Calculate"),GRAPH("Graph"),TOOLS("Tools"),HISTORY("History") }
+private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.vector.ImageVector){
+    CALCULATOR("Calculate",Icons.Rounded.Calculate),GRAPH("Graph",Icons.Rounded.ShowChart),
+    TOOLS("Tools",Icons.Rounded.Apps),HISTORY("History",Icons.Rounded.History)
+}
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorApp(state:CalcState=viewModel()){
     var page by rememberSaveable{mutableStateOf(Page.CALCULATOR.name)}
     val current=Page.valueOf(page)
+    val holder=rememberSaveableStateHolder()
+    val keyboard=LocalSoftwareKeyboardController.current
+    val keyboardOpen=WindowInsets.ime.getBottom(LocalDensity.current)>0
     Scaffold(
+        containerColor=MaterialTheme.colorScheme.surface,
         topBar={
-            TopAppBar(title={
-                Column{
-                    Text("Calcora",fontWeight=FontWeight.SemiBold)
-                    if(current!=Page.CALCULATOR) Text(current.label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(color=MaterialTheme.colorScheme.surface){
+                Row(Modifier.statusBarsPadding().height(52.dp).fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(if(current==Page.CALCULATOR)"Calcora" else current.label,
+                        style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    if(current==Page.CALCULATOR) SmallControl(state.angle.name,onClick=state::setAngle,active=true)
+                    if(current==Page.HISTORY&&state.history.isNotEmpty()) IconButton(onClick=state::clearHistory){Icon(Icons.Rounded.DeleteOutline,"Clear history")}
                 }
-            },actions={
-                if(current==Page.CALCULATOR||current==Page.GRAPH)
-                    AssistChip(onClick=state::setAngle,label={Text(state.angle.name)})
-                if(current==Page.HISTORY) IconButton(onClick=state::clearHistory){Icon(Icons.Rounded.Delete,"Clear history")}
-                Spacer(Modifier.width(12.dp))
-            })
+            }
         },
         bottomBar={
-            NavigationBar{
-                Page.entries.forEach{
-                    val icon=when(it){Page.CALCULATOR->Icons.Rounded.Calculate;Page.GRAPH->Icons.Rounded.ShowChart;Page.TOOLS->Icons.Rounded.Apps;Page.HISTORY->Icons.Rounded.History}
-                    NavigationBarItem(selected=current==it,onClick={page=it.name},icon={Icon(icon,contentDescription=it.label)},label={Text(it.label)})
+            if(!keyboardOpen) Surface(color=MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.navigationBarsPadding().height(58.dp).fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+                    Page.entries.forEach{item->
+                        val selected=current==item
+                        val color=if(selected)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).clickable(role=Role.Tab){keyboard?.hide();page=item.name},
+                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                            Box(Modifier.width(48.dp).height(27.dp).clip(CircleShape).background(if(selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer),
+                                contentAlignment=Alignment.Center){Icon(item.icon,null,Modifier.size(22.dp),tint=color)}
+                            Text(item.label,fontSize=11.sp,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal,color=color,maxLines=1)
+                        }
+                    }
                 }
             }
         }
     ){padding->
-        Box(Modifier.fillMaxSize().padding(padding)){
-            when(current){
-                Page.CALCULATOR->CalculatorScreen(state)
-                Page.GRAPH->GraphScreen(state.angle)
-                Page.TOOLS->ToolsScreen(state.angle,state){expression->state.clear();state.insert(expression);page=Page.CALCULATOR.name}
-                Page.HISTORY->HistoryScreen(state){state.recall(it);page=Page.CALCULATOR.name}
+        Box(Modifier.fillMaxSize().padding(padding).imePadding()){
+            holder.SaveableStateProvider(page){
+                when(current){
+                    Page.CALCULATOR->CalculatorScreen(state,keyboardOpen)
+                    Page.GRAPH->GraphScreen(state.angle)
+                    Page.TOOLS->ToolsScreen(state.angle,state){expression->state.clear();state.insert(expression);page=Page.CALCULATOR.name}
+                    Page.HISTORY->HistoryScreen(state){state.recall(it);page=Page.CALCULATOR.name}
+                }
             }
         }
     }
 }
+
 @Composable
-private fun CalculatorScreen(state:CalcState){
+internal fun SmallControl(label:String,onClick:()->Unit,active:Boolean=false,modifier:Modifier=Modifier){
+    Box(modifier.height(34.dp).clip(RoundedCornerShape(12.dp)).background(if(active)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+        .clickable(role=Role.Button,onClick=onClick).padding(horizontal=11.dp),contentAlignment=Alignment.Center){
+        Text(label,fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=if(active)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+    }
+}
+
+@Composable
+private fun CalculatorScreen(state:CalcState,keyboardOpen:Boolean){
     var advanced by rememberSaveable{mutableStateOf(true)}
-    var shift by rememberSaveable{mutableStateOf(false)}
+    var shift by rememberSaveable{mutableStateOf(0)}
     var decimal by rememberSaveable{mutableStateOf(false)}
-    val context=LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()){
-            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                OutlinedTextField(
-                    value=state.input,onValueChange=state::edit,modifier=Modifier.fillMaxWidth(),
-                    placeholder={Text("Enter expression")},
-                    textStyle=MaterialTheme.typography.headlineSmall,
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Text),
-                    maxLines=3
-                )
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){
-                        val shown=if(decimal) state.result else state.exactResult ?: state.result
-                        if(state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        else if(state.error!=null)Text(state.error!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
-                        else if(!decimal&&shown.matches(Regex("-?\\d+/\\d+"))){
-                            Column(horizontalAlignment=Alignment.CenterHorizontally){
-                                Text(shown.substringBefore("/"),style=MaterialTheme.typography.headlineLarge)
-                                HorizontalDivider(Modifier.width(80.dp),color=MaterialTheme.colorScheme.onSurface)
-                                Text(shown.substringAfter("/"),style=MaterialTheme.typography.headlineLarge)
-                            }
-                        } else Text(shown.ifBlank{"0"},style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Medium)
-                        if(!decimal && state.exactResult!=null)Text("≈ ${state.result}",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if(state.result.isNotBlank())IconButton(onClick={copy(context,if(decimal)state.result else state.exactResult?:state.result)}){Icon(Icons.Rounded.ContentCopy,"Copy result")}
+    val focus=remember{FocusRequester()}
+    val keyboard=LocalSoftwareKeyboardController.current
+    var showKeyboard by remember{mutableStateOf(false)}
+    LaunchedEffect(showKeyboard){if(showKeyboard){focus.requestFocus();keyboard?.show();showKeyboard=false}}
+    BoxWithConstraints(Modifier.fillMaxSize().padding(start=10.dp,end=10.dp,bottom=8.dp)){
+        val wide=maxWidth>maxHeight*1.25f && !keyboardOpen
+        val compact=maxHeight<520.dp
+        if(wide){
+            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Column(Modifier.weight(.86f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Display(state,decimal,focus,Modifier.weight(1f),compact=true)
+                    Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},{showKeyboard=true},state)
                 }
+                Keypad(state,advanced,shift,Modifier.weight(1.5f).fillMaxHeight(),compact,wide=true)
+            }
+        }else{
+            Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 7.dp)){
+                Display(state,decimal,focus,Modifier.weight(if(keyboardOpen)1f else if(advanced)2.65f else 3.3f),compact)
+                Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},{if(keyboardOpen)keyboard?.hide() else showKeyboard=true},state)
+                if(!keyboardOpen) Keypad(state,advanced,shift,Modifier.weight(if(advanced)7.65f else 5f),compact,wide=false)
+                else Button(onClick={state.calculate();keyboard?.hide()},modifier=Modifier.fillMaxWidth()){Text("Evaluate")}
             }
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(selected=advanced,onClick={advanced=!advanced},label={Text("Scientific")})
-            FilterChip(selected=shift,onClick={shift=!shift},label={Text("2nd")})
-            FilterChip(selected=decimal,onClick={decimal=!decimal},label={Text("Decimal")})
+    }
+}
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Display(state:CalcState,decimal:Boolean,focus:FocusRequester,modifier:Modifier,compact:Boolean){
+    val colors=MaterialTheme.colorScheme
+    val context=LocalContext.current
+    val shown=if(decimal)state.result else state.exactResult?:state.result
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(colors.surfaceContainerLow).padding(horizontal=16.dp,vertical=if(compact)7.dp else 12.dp),
+        verticalArrangement=Arrangement.SpaceBetween){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Text(if(state.memory.re!=0.0||state.memory.im!=0.0)"M" else "Expression",style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            if(shown.isNotBlank()) Box(Modifier.size(28.dp).clip(CircleShape).clickable(role=Role.Button){copy(context,shown)},contentAlignment=Alignment.Center){
+                Icon(Icons.Rounded.ContentCopy,"Copy result",Modifier.size(16.dp),tint=colors.onSurfaceVariant)
+            }else Spacer(Modifier.height(28.dp))
         }
-        AnimatedVisibility(advanced){
-            Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-                KeyRow(listOf(if(shift)"asin" else "sin",if(shift)"acos" else "cos",if(shift)"atan" else "tan",if(shift)"cbrt" else "√","^"),state,small=true,shift=shift)
-                KeyRow(listOf("ln","log","π","e","!"),state,small=true,shift=shift)
-                KeyRow(listOf("(",")","Ans","M+","MR"),state,small=true,shift=shift)
-                KeyRow(listOf(",","i","abs","nCr","nPr"),state,small=true,shift=shift)
+        BasicTextField(value=state.input,onValueChange=state::edit,
+            modifier=Modifier.fillMaxWidth().focusRequester(focus).testTag("expression"),
+            textStyle=MaterialTheme.typography.headlineMedium.copy(color=colors.onSurface,textAlign=TextAlign.End,fontSize=if(compact)25.sp else 31.sp,fontWeight=FontWeight.Normal),
+            cursorBrush=SolidColor(colors.primary),keyboardOptions=KeyboardOptions(showKeyboardOnFocus=false),
+            minLines=1,maxLines=2,
+            decorationBox={inner->
+                Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd){
+                    if(state.input.text.isEmpty())Text("0",fontSize=if(compact)25.sp else 31.sp,color=colors.onSurfaceVariant.copy(alpha=.55f))
+                    inner()
+                }
+            })
+        if(state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        else if(state.error!=null) Text(state.error!!,fontSize=13.sp,color=colors.error,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.End)
+        else {
+            val resultText=if(shown.isNotBlank())"=  $shown" else " "
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
+                Text(resultText,modifier=Modifier.horizontalScroll(rememberScrollState(),reverseScrolling=true).testTag("result"),fontSize=if(compact)26.sp else 34.sp,
+                    fontWeight=FontWeight.SemiBold,maxLines=1,color=colors.primary)
             }
         }
-        KeyRow(listOf("AC","⌫","%","÷"),state)
-        KeyRow(listOf("7","8","9","×"),state)
-        KeyRow(listOf("4","5","6","−"),state)
-        KeyRow(listOf("1","2","3","+"),state)
-        KeyRow(listOf("0",".","(-)","="),state)
     }
 }
 @Composable
-private fun KeyRow(labels:List<String>,state:CalcState,small:Boolean=false,shift:Boolean=false){
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-        labels.forEach{label->
-            val main=label=="="
-            val action=label in listOf("AC","⌫","%","÷","×","−","+","(-)")
-            val colors=when{
-                main->ButtonDefaults.buttonColors()
-                label=="AC"->ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.errorContainer,contentColor=MaterialTheme.colorScheme.onErrorContainer)
-                action->ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.secondaryContainer,contentColor=MaterialTheme.colorScheme.onSecondaryContainer)
-                small->ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.surfaceVariant,contentColor=MaterialTheme.colorScheme.onSurfaceVariant)
-                else->ButtonDefaults.filledTonalButtonColors()
-            }
-            Button(onClick={
-                when(label){
-                    "="->state.calculate();"AC"->state.clear();"⌫"->state.erase();"Ans"->state.insert("ans")
-                    "M+"->state.memoryAdd();"MR"->if(shift)state.memoryClear() else state.memoryRecall()
-                    "(-)"->state.insert("-");"√"->state.insert("sqrt(")
-                    "nCr"->state.insert("ncr(");"nPr"->state.insert("npr(")
-                    "sin","cos","tan","asin","acos","atan","cbrt","ln","log","abs"->state.insert("$label(")
-                    else->state.insert(label)
-                }
-            },modifier=Modifier.weight(1f).height(if(small)45.dp else 61.dp),shape=RoundedCornerShape(if(small)15.dp else 22.dp),
-                colors=colors,contentPadding=PaddingValues(0.dp),enabled=!state.busy){
-                if(label=="⌫")Icon(Icons.Rounded.Backspace,"Backspace")
-                else Text(if(label=="MR"&&shift)"MC" else label,fontSize=if(small)14.sp else 24.sp,fontWeight=FontWeight.Medium,maxLines=1)
+private fun Controls(advanced:Boolean,onAdvanced:()->Unit,shift:Int,onShift:()->Unit,decimal:Boolean,onDecimal:()->Unit,onKeyboard:()->Unit,state:CalcState){
+    Row(Modifier.fillMaxWidth().padding(horizontal=2.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+        SmallControl(if(advanced)"Sci" else "Basic",onAdvanced,advanced)
+        if(advanced) SmallControl(listOf("2nd","2nd ✓","More")[shift],onShift,shift>0)
+        SmallControl(if(decimal)"≈" else "a/b",onDecimal,decimal)
+        Spacer(Modifier.weight(1f))
+        listOf(Triple(Icons.Rounded.ChevronLeft,"Move cursor left",{state.moveCursor(-1)}),Triple(Icons.Rounded.ChevronRight,"Move cursor right",{state.moveCursor(1)}),Triple(Icons.Rounded.Keyboard,"System keyboard",onKeyboard)).forEach{(icon,description,action)->
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).clickable(role=Role.Button,onClick=action),contentAlignment=Alignment.Center){
+                Icon(icon,description,Modifier.size(21.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+private val basicKeys=listOf(listOf("AC","⌫","%","÷"),listOf("7","8","9","×"),listOf("4","5","6","−"),listOf("1","2","3","+"),listOf("0",".","±","="))
+private val scientificKeys=listOf(
+    listOf(listOf("sin","cos","tan","√","xʸ"),listOf("ln","log","π","e","x²"),listOf("(",")","Ans",",","M+")),
+    listOf(listOf("asin","acos","atan","∛","x⁻¹"),listOf("sinh","cosh","tanh","exp","!"),listOf("abs","i","nCr","nPr","MR")),
+    listOf(listOf("gcd","lcm","mod","floor","ceil"),listOf("re","im","arg","conj","γ"),listOf("(",")",",","M−","MC"))
+)
+@Composable
+private fun Keypad(state:CalcState,advanced:Boolean,shift:Int,modifier:Modifier,compact:Boolean,wide:Boolean){
+    val gap=if(compact)4.dp else 6.dp
+    if(wide&&advanced){
+        Row(modifier,horizontalArrangement=Arrangement.spacedBy(gap)){
+            Column(Modifier.weight(1.15f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
+                scientificKeys[shift].forEach{KeyRow(it,state,Modifier.weight(1f),true,compact)}
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
+                basicKeys.forEach{KeyRow(it,state,Modifier.weight(1f),false,compact)}
+            }
+        }
+    }else Column(modifier,verticalArrangement=Arrangement.spacedBy(gap)){
+        if(advanced)scientificKeys[shift].forEach{KeyRow(it,state,Modifier.weight(.76f),true,compact)}
+        basicKeys.forEach{KeyRow(it,state,Modifier.weight(1f),false,compact)}
+    }
+}
+@Composable
+private fun KeyRow(labels:List<String>,state:CalcState,modifier:Modifier,small:Boolean,compact:Boolean){
+    val colors=MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 6.dp)){
+        labels.forEach{label->
+            val action=label in listOf("÷","×","−","+","%","±")
+            val background=when{label=="="->colors.primary;label=="AC"->colors.tertiaryContainer;label=="⌫"->colors.secondaryContainer;action->colors.primaryContainer;small->colors.surfaceContainer;else->colors.surfaceContainerHigh}
+            val foreground=when{label=="="->colors.onPrimary;label=="AC"->colors.onTertiaryContainer;label=="⌫"->colors.onSecondaryContainer;action->colors.onPrimaryContainer;small->colors.onSurfaceVariant;else->colors.onSurface}
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(if(small)12.dp else 18.dp)).background(background)
+                .clickable(enabled=!state.busy,role=Role.Button){pressKey(label,state)}
+                .testTag("key:$label"),contentAlignment=Alignment.Center){
+                if(label=="⌫")Icon(Icons.Rounded.Backspace,"Backspace",Modifier.size(if(compact)18.dp else 23.dp),tint=foreground)
+                else Text(label,fontSize=if(small)if(compact)12.sp else 15.sp else if(compact)22.sp else 26.sp,
+                    fontWeight=if(label=="="||label=="AC")FontWeight.SemiBold else FontWeight.Medium,maxLines=1,color=foreground)
+            }
+        }
+    }
+}
+private fun pressKey(label:String,state:CalcState){
+    when(label){
+        "="->state.calculate()
+        "AC"->state.clear()
+        "⌫"->state.erase()
+        "Ans"->state.insert("ans")
+        "M+"->state.memoryAdd()
+        "M−"->state.memorySubtract()
+        "MR"->state.memoryRecall()
+        "MC"->state.memoryClear()
+        "±"->state.negate()
+        "√"->state.template("sqrt(")
+        "∛"->state.template("cbrt(")
+        "xʸ"->state.insert("^")
+        "x²"->state.insert("^2")
+        "x⁻¹"->state.insert("^(-1)")
+        "("->state.template("(")
+        "nCr"->state.template("ncr(")
+        "nPr"->state.template("npr(")
+        "γ"->state.template("gamma(")
+        "sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","exp","ln","log","abs","gcd","lcm","mod","floor","ceil","re","im","arg","conj"->state.template("$label(")
+        else->state.insert(label)
     }
 }
 @Composable
 private fun HistoryScreen(state:CalcState,onRecall:(HistoryItem)->Unit){
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(state.history.isEmpty())Text("Your calculations will appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)
-        state.history.forEach{item->
-            ElevatedCard(onClick={onRecall(item)},modifier=Modifier.fillMaxWidth()){
-                Column(Modifier.padding(16.dp)){
-                    Text(item.expression,style=MaterialTheme.typography.bodyLarge)
-                    Text(item.result,style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary)
+    val context=LocalContext.current
+    if(state.history.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Icon(Icons.Rounded.History,null,Modifier.size(44.dp),tint=MaterialTheme.colorScheme.outline)
+            Text("No calculations yet",style=MaterialTheme.typography.titleMedium)
+            Text("Your completed calculations appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+        }
+    }else LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        items(state.history){item->
+            Surface(onClick={onRecall(item)},shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
+                Row(Modifier.padding(start=16.dp,end=5.dp,top=14.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Text(item.expression,style=MaterialTheme.typography.bodyLarge,maxLines=3,overflow=TextOverflow.Ellipsis)
+                        Text("= "+item.result,style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary,maxLines=2)
+                    }
+                    IconButton(onClick={copy(context,item.result)}){Icon(Icons.Rounded.ContentCopy,"Copy result")}
                 }
             }
         }

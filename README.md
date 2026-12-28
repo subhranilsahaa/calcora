@@ -7,11 +7,14 @@ or account requirements.
 
 ## Features
 
-- Editable scientific expression input, exact rational arithmetic where supported,
-  approximations, complex numbers, degrees/radians, Ans, memory, and local history.
-- Interactive 2D function plots and rotatable 3D surface plots.
+- Adaptive, non-scrolling scientific keypad, cursor controls, live calculation previews,
+  optional system keyboard, exact rational arithmetic, complex numbers, degrees/radians,
+  Ans, memory, and local history.
+- Interactive Cartesian, parametric and polar plots with labeled equal-scale axes,
+  trace, pan, pinch zoom and rotatable shaded 3D surfaces. Graph angle is independent
+  of the calculator and defaults to radians.
 - Symbolic derivative and rule-based antiderivative, simplification, numerical
-  integral, derivative, and limits.
+  integral, derivative and limits.
 - Polynomial expansion, numerical factorization and roots; quadratic and
   bracketed numerical equations.
 - Matrix rank, RREF, inverse, determinant, transpose, operations, linear systems,
@@ -47,19 +50,20 @@ tests, verifies the signature and uploads the debug APK. Download the
 ## Scope and limitations
 
 This is an independent, original implementation, not a modified CalcES APK.
-The reference app uses a large computer algebra system. Calcora's independently
-written Kotlin engine uses Apache Commons Math for numerical algorithms, not
+Calcora uses its own Kotlin expression engine and Apache Commons Math, not
 proprietary reference binaries. It does not yet implement every CAS function,
 general symbolic integration, general multivariate algebra, arbitrary precision
-transcendental evaluation, all graph types, every formula, a structural math
-editor, a fully general programming language, or specialized mathematical OCR.
+transcendental evaluation, arbitrary graph types, every formula, a structural
+typeset math editor, a fully general programming language, or specialized OCR.
 The on-device recognition engine is optimized for printed text rather than
 handwritten mathematical notation. Numerical roots, limits and integration require
 well-conditioned inputs and should be independently checked for critical work.
 The notebook's variables and functions last for the current app process.
+CI includes a compact-screen Android emulator test and screenshots.
 Physical-device UI and OCR validation are still required.
 
 ## Third-party components
+
 
 - Apache Commons Math 3.6.1 — Apache License 2.0:
   https://commons.apache.org/proper/commons-math/

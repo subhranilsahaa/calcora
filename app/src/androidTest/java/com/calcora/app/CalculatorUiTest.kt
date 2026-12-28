@@ -1,0 +1,56 @@
+package com.calcora.app
+
+import android.graphics.Bitmap
+import android.view.WindowInsets
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class CalculatorUiTest {
+    @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+
+    private fun screenshot(name:String){
+        rule.waitForIdle()
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val dir=File(instrumentation.targetContext.getExternalFilesDir(null),"screenshots").apply{mkdirs()}
+        val image=instrumentation.uiAutomation.takeScreenshot() ?: return
+        File(dir,"$name.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        image.recycle()
+    }
+
+    @Test fun keypadFitsAndGraphIsUsable(){
+        rule.onNodeWithTag("key:=").assertIsDisplayed()
+        rule.onNodeWithTag("key:0").assertIsDisplayed()
+        rule.onNodeWithTag("key:AC").performClick()
+        rule.onNodeWithTag("key:7").performClick()
+        rule.onNodeWithTag("key:+").performClick()
+        rule.onNodeWithTag("key:8").performClick()
+        rule.waitUntil(5000){rule.onAllNodesWithText("=  15").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("key:=").performClick()
+        rule.waitUntil(5000){rule.onAllNodesWithText("=  15").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("expression").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle{assertFalse(rule.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true)}
+        screenshot("calculator")
+        rule.onNodeWithText("Graph").performClick()
+        rule.onNodeWithTag("graph-canvas").assertIsDisplayed()
+        rule.onNodeWithText("sin(x)").assertIsDisplayed()
+        Thread.sleep(350)
+        screenshot("graph")
+        rule.onNodeWithText("3D").performClick()
+        Thread.sleep(350)
+        screenshot("surface")
+        rule.onNodeWithText("Tools").performClick()
+        rule.onNodeWithText("Matrices").assertIsDisplayed()
+        screenshot("tools")
+        rule.onNodeWithText("History").performClick()
+        rule.onNodeWithText("7+8").assertIsDisplayed()
+    }
+}
