@@ -49,10 +49,10 @@ class CalculatorUiTest {
         rule.onNodeWithText("Graph").performClick()
         rule.onNodeWithTag("graph-canvas").assertIsDisplayed()
         rule.onNodeWithText("sin(x)").assertIsDisplayed()
-        Thread.sleep(350)
+        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
         screenshot("graph")
         rule.onNodeWithText("3D").performClick()
-        Thread.sleep(350)
+        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
         screenshot("surface")
         rule.onNodeWithText("Tools").performClick()
         rule.onNodeWithText("Matrices").assertIsDisplayed()

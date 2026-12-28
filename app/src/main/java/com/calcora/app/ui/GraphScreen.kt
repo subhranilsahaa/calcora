@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +78,7 @@ private fun Graph2D(angle:Angle,mode:GraphMode){
     var centerX by rememberSaveable{mutableStateOf(0.0)}
     var centerY by rememberSaveable{mutableStateOf(0.0)}
     var plots by remember{mutableStateOf(emptyList<Plot>())}
+    var loading by remember{mutableStateOf(true)}
     var editor by rememberSaveable{mutableStateOf(false)}
     var trace by remember{mutableStateOf<Pair<Double,Double>?>(null)}
     var tracing by rememberSaveable{mutableStateOf(false)}
@@ -86,6 +89,7 @@ private fun Graph2D(angle:Angle,mode:GraphMode){
     val grid=colors.outlineVariant.copy(alpha=.58f)
     val axis=colors.outline
     LaunchedEffect(expressions,angle,range,centerX,mode){
+        loading=true
         delay(80)
         val lo=centerX-range;val hi=centerX+range
         plots=withContext(Dispatchers.Default){
@@ -116,6 +120,7 @@ private fun Graph2D(angle:Angle,mode:GraphMode){
                 }catch(e:CancellationException){throw e}catch(e:Exception){Plot(line,emptyList(),e.message?:"Invalid function")}
             }
         }
+        loading=false
     }
     if(editor)GraphEditor(expressions,mode,{expressions=it;editor=false;trace=null},{editor=false})
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -134,7 +139,7 @@ private fun Graph2D(angle:Angle,mode:GraphMode){
         val error=plots.firstOrNull{it.error!=null}
         if(error!=null)Text(error.expression+": "+error.error,style=MaterialTheme.typography.labelSmall,color=colors.error,maxLines=2)
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainerLowest)){
-            Canvas(Modifier.fillMaxSize().testTag("graph-canvas").pointerInput(tracing){
+            Canvas(Modifier.fillMaxSize().testTag("graph-canvas").semantics{contentDescription=if(plots.any{it.points.any{p->p.first.isFinite()&&p.second.isFinite()}})"Plotted functions" else "Graph axes"}.pointerInput(tracing){
                 detectTransformGestures{centroid,pan,zoom,_->
                     val old=range
                     val new=(old/zoom.toDouble()).coerceIn(.0001,1e7)
@@ -161,7 +166,7 @@ private fun Graph2D(angle:Angle,mode:GraphMode){
                 val vertical=h/(2*scale)
                 fun px(x:Double)=(w/2+(x-centerX)*scale).toFloat()
                 fun py(y:Double)=(h/2-(y-centerY)*scale).toFloat()
-                val tick=niceTick(68.dp.toPx()/scale)
+                val tick=niceTick(46.dp.toPx()/scale)
                 val xStart=floor((centerX-range)/tick)*tick
                 val yStart=floor((centerY-vertical)/tick)*tick
                 val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=muted.toArgb();textSize=10.dp.toPx()}
@@ -204,6 +209,7 @@ private fun Graph2D(angle:Angle,mode:GraphMode){
                     }
                 }
             }
+            if(loading&&plots.isEmpty())CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp),strokeWidth=2.dp)
             Column(Modifier.align(Alignment.TopEnd).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 PlotButton(Icons.Rounded.Add,"Zoom in"){range=(range/1.5).coerceAtLeast(.0001);trace=null}
                 PlotButton(Icons.Rounded.Remove,"Zoom out"){range=(range*1.5).coerceAtMost(1e7);trace=null}
@@ -252,9 +258,11 @@ private fun Graph3D(angle:Angle){
     var tilt by rememberSaveable{mutableStateOf(.65)}
     var domain by rememberSaveable{mutableStateOf(5.0)}
     var mesh by remember{mutableStateOf(emptyList<List<Point3>>())}
+    var loading by remember{mutableStateOf(true)}
     var error by remember{mutableStateOf<String?>(null)}
     var editor by rememberSaveable{mutableStateOf(false)}
     LaunchedEffect(expression,domain,angle){
+        loading=true
         delay(110)
         try{
             mesh=withContext(Dispatchers.Default){
@@ -266,6 +274,7 @@ private fun Graph3D(angle:Angle){
                 }}
             };error=null
         }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message;mesh=emptyList()}
+        finally{loading=false}
     }
     val c=MaterialTheme.colorScheme
     if(editor)GraphEditor(expression,GraphMode.SURFACE,{expression=it;editor=false},{editor=false})
@@ -276,7 +285,7 @@ private fun Graph3D(angle:Angle){
         }
         error?.let{Text(it,color=c.error,style=MaterialTheme.typography.labelSmall)}
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceContainerLowest)){
-            Canvas(Modifier.fillMaxSize().pointerInput(Unit){detectTransformGestures{_,pan,zoom,_->
+            Canvas(Modifier.fillMaxSize().semantics{contentDescription=if(mesh.any{row->row.any{it.z.isFinite()}})"Rendered surface" else "Surface axes"}.pointerInput(Unit){detectTransformGestures{_,pan,zoom,_->
                 yaw+=pan.x*.009;tilt=(tilt+pan.y*.009).coerceIn(-1.45,1.45);domain=(domain/zoom).coerceIn(.1,100.0)
             }}){
                 val scale=min(size.width,size.height)*.30/domain
@@ -308,6 +317,7 @@ private fun Graph3D(angle:Angle){
                     drawIntoCanvas{it.nativeCanvas.drawText(label,end.x+4.dp.toPx(),end.y,paint)}
                 }
             }
+            if(loading&&mesh.isEmpty())CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp),strokeWidth=2.dp)
             Column(Modifier.align(Alignment.TopEnd).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 PlotButton(Icons.Rounded.Add,"Zoom in"){domain=(domain/1.5).coerceAtLeast(.1)}
                 PlotButton(Icons.Rounded.Remove,"Zoom out"){domain=(domain*1.5).coerceAtMost(100.0)}
