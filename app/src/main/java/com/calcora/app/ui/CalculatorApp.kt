@@ -110,32 +110,47 @@ private fun CalculatorScreen(state:CalcState,keyboardOpen:Boolean){
     var decimal by rememberSaveable{mutableStateOf(false)}
     val focus=remember{FocusRequester()}
     val keyboard=LocalSoftwareKeyboardController.current
-    var showKeyboard by remember{mutableStateOf(false)}
-    LaunchedEffect(showKeyboard){if(showKeyboard){focus.requestFocus();keyboard?.show();showKeyboard=false}}
+    var keyboardMode by remember{mutableStateOf(false)}
+    var imeWasVisible by remember{mutableStateOf(false)}
+    LaunchedEffect(keyboardMode){
+        if(keyboardMode){
+            focus.requestFocus()
+            kotlinx.coroutines.delay(80)
+            keyboard?.show()
+        }
+    }
+    LaunchedEffect(keyboardOpen){
+        if(keyboardOpen)imeWasVisible=true
+        else if(imeWasVisible){keyboardMode=false;imeWasVisible=false}
+    }
+    val toggleKeyboard:()->Unit={
+        if(keyboardMode||keyboardOpen){keyboard?.hide();keyboardMode=false}
+        else keyboardMode=true
+    }
     BoxWithConstraints(Modifier.fillMaxSize().padding(start=10.dp,end=10.dp,bottom=8.dp)){
         val wide=maxWidth>maxHeight*1.25f && !keyboardOpen
         val compact=maxHeight<520.dp
         if(wide){
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Column(Modifier.weight(.86f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Display(state,decimal,focus,Modifier.weight(1f),compact=true)
-                    Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},{showKeyboard=true},state)
+                    Display(state,decimal,focus,Modifier.weight(1f),compact=true,keyboardMode=keyboardMode)
+                    Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},toggleKeyboard,state)
                 }
                 Keypad(state,advanced,shift,Modifier.weight(1.5f).fillMaxHeight(),compact,wide=true)
             }
         }else{
             Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 7.dp)){
-                Display(state,decimal,focus,Modifier.weight(if(keyboardOpen)1f else if(advanced)2.65f else 3.3f),compact)
-                Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},{if(keyboardOpen)keyboard?.hide() else showKeyboard=true},state)
+                Display(state,decimal,focus,Modifier.weight(if(keyboardOpen)1f else if(advanced)2.65f else 3.3f),compact,keyboardMode)
+                Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},toggleKeyboard,state)
                 if(!keyboardOpen) Keypad(state,advanced,shift,Modifier.weight(if(advanced)7.65f else 5f),compact,wide=false)
-                else Button(onClick={state.calculate();keyboard?.hide()},modifier=Modifier.fillMaxWidth()){Text("Evaluate")}
+                else Button(onClick={state.calculate();keyboard?.hide();keyboardMode=false},modifier=Modifier.fillMaxWidth()){Text("Evaluate")}
             }
         }
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Display(state:CalcState,decimal:Boolean,focus:FocusRequester,modifier:Modifier,compact:Boolean){
+private fun Display(state:CalcState,decimal:Boolean,focus:FocusRequester,modifier:Modifier,compact:Boolean,keyboardMode:Boolean){
     val colors=MaterialTheme.colorScheme
     val context=LocalContext.current
     val shown=if(decimal)state.result else state.exactResult?:state.result
@@ -151,7 +166,7 @@ private fun Display(state:CalcState,decimal:Boolean,focus:FocusRequester,modifie
         BasicTextField(value=state.input,onValueChange=state::edit,
             modifier=Modifier.fillMaxWidth().focusRequester(focus).testTag("expression"),
             textStyle=MaterialTheme.typography.headlineMedium.copy(color=colors.onSurface,textAlign=TextAlign.End,fontSize=if(compact)25.sp else 31.sp,fontWeight=FontWeight.Normal),
-            cursorBrush=SolidColor(colors.primary),keyboardOptions=KeyboardOptions(showKeyboardOnFocus=false),
+            cursorBrush=SolidColor(colors.primary),readOnly=!keyboardMode,keyboardOptions=KeyboardOptions(showKeyboardOnFocus=keyboardMode),
             minLines=1,maxLines=2,
             decorationBox={inner->
                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd){

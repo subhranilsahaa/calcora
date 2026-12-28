@@ -64,6 +64,7 @@ jobs:
             adb shell wm size 720x1280
             adb shell wm density 320
             adb shell cmd uimode night yes
+            adb shell settings put secure show_ime_with_hard_keyboard 1
             mkdir -p screenshots
             gradle :app:connectedDebugAndroidTest --no-daemon || { adb pull /sdcard/Android/data/com.calcora.app/files/screenshots/. screenshots/ || true; exit 1; }
             adb pull /sdcard/Android/data/com.calcora.app/files/screenshots/. screenshots/

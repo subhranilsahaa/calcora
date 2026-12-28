@@ -35,10 +35,15 @@ class CalculatorUiTest {
         rule.waitUntil(5000){rule.onAllNodesWithText("=  15").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("key:=").performClick()
         rule.waitUntil(5000){rule.onAllNodesWithText("=  15").fetchSemanticsNodes().isNotEmpty()}
+        screenshot("calculator")
+        rule.onNodeWithTag("expression").performClick()
         rule.onNodeWithTag("expression").performClick()
         rule.waitForIdle()
         rule.runOnIdle{assertFalse(rule.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true)}
-        screenshot("calculator")
+        rule.onNodeWithContentDescription("System keyboard").performClick()
+        rule.waitUntil(5000){rule.onAllNodesWithText("Evaluate").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithText("Evaluate").performClick()
+        rule.waitUntil(5000){rule.onAllNodesWithTag("key:=").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("Graph").performClick()
         rule.onNodeWithTag("graph-canvas").assertIsDisplayed()
         rule.onNodeWithText("sin(x)").assertIsDisplayed()
