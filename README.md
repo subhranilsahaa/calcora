@@ -1,71 +1,69 @@
 # Calcora
 
-A clean-room scientific calculator written in Kotlin and Jetpack Compose, with
-Material 3 wallpaper-derived dynamic color (Monet) on Android 12 and later,
-and an original light/dark theme on Android 8–11.
+A clean-room scientific calculator written in Kotlin and Jetpack Compose,
+with Material 3 wallpaper-derived dynamic color (Monet) on Android 12 and later
+and an original light/dark theme on older Android releases. No ads, subscriptions
+or account requirements.
 
-## What's implemented in this initial source release
+## Features
 
-- Scientific keypad and editable expression input, precedence, right-associative powers,
-  implicit multiplication, exact rational arithmetic when supported, approximate decimals,
-  complex numbers, degree/radian switching, scientific functions, memory and Ans.
-- Local calculation history, copy and recall.
-- Interactive 2D function plots (up to four curves), pan and zoom; rotatable 3D wireframe
-  surfaces of z=f(x,y).
-- Calculus: limited symbolic differentiation and antiderivatives, simplification,
-  numerical definite integration, derivatives and two-sided limits.
-- Equations: quadratic (including complex roots), linear special case, bracketed numerical roots.
-- Matrices: rank, RREF, determinant, inverse, transpose, sum, difference, multiplication,
-  and solving a nonsingular square linear system AX=B.
-- Vectors, statistics, unit conversion, function tables, integer base conversion,
-  and a small scientific constants reference.
-- No ads, subscriptions, login, analytics, tracking SDK, or INTERNET permission.
+- Editable scientific expression input, exact rational arithmetic where supported,
+  approximations, complex numbers, degrees/radians, Ans, memory, and local history.
+- Interactive 2D function plots and rotatable 3D surface plots.
+- Symbolic derivative and rule-based antiderivative, simplification, numerical
+  integral, derivative, and limits.
+- Polynomial expansion, numerical factorization and roots; quadratic and
+  bracketed numerical equations.
+- Matrix rank, RREF, inverse, determinant, transpose, operations, linear systems,
+  eigensystems and SVD.
+- Vector operations, descriptive statistics, linear regression, eight probability
+  distributions, decimal/binary/octal/hexadecimal conversion and bitwise operations.
+- Prime factorization, DMS conversion, complex polar form, scientific constants,
+  unit conversion and function tables.
+- Math notebook with shared session variables and functions, including
+  multi-statement calculations.
+- Original searchable math, physics and chemistry formula reference; periodic
+  table, molar mass, and chemical equation balancing.
+- Bundled on-device Latin text recognition from an image or camera preview.
+
+The app explicitly removes Internet, network state and advertising ID permissions
+from the merged manifest. CI checks that the finished APK has no Internet permission.
 
 ## Build
 
-Requires JDK 17, Android SDK platform 35, Build Tools 35.0.0, and Gradle 8.9.
-Open this folder in Android Studio, choose JDK 17, and use the local Gradle 8.9
-distribution. If you have Gradle installed, run these commands from this folder:
+Requires JDK 17, Gradle 8.9, Android SDK platform 35 and Build Tools 35.0.0.
+Open this folder in Android Studio or use:
 
 ```sh
 gradle wrapper --gradle-version 8.9
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-On Windows, use `gradlew.bat` instead of `./gradlew`.
-The debug APK will be under `app/build/outputs/apk/debug/app-debug.apk`.
+On Windows use `gradlew.bat`. The APK is in
+`app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also builds,
+tests, verifies the signature and uploads the debug APK. Download the
+`calcora-debug` artifact from a successful Actions run.
 
-Alternatively upload the project to a GitHub repository. The included
-`.github/workflows/android.yml` installs the Android toolchain, runs the unit tests
-and builds the debug APK. Download the `calcora-debug` Actions artifact.
+## Scope and limitations
 
-This source was statically inspected, but has not been built or installed in the
-authoring environment, which lacks Gradle, Kotlin compiler and the Android SDK.
-The included unit tests are unexecuted until a compatible toolchain runs them.
-No APK is included in this archive.
+This is an independent, original implementation, not a modified CalcES APK.
+The reference app uses a large computer algebra system. Calcora's independently
+written Kotlin engine uses Apache Commons Math for numerical algorithms, not
+proprietary reference binaries. It does not yet implement every CAS function,
+general symbolic integration, general multivariate algebra, arbitrary precision
+transcendental evaluation, all graph types, every formula, a structural math
+editor, a fully general programming language, or specialized mathematical OCR.
+The on-device recognition engine is optimized for printed text rather than
+handwritten mathematical notation. Numerical roots, limits and integration require
+well-conditioned inputs and should be independently checked for critical work.
+The notebook's variables and functions last for the current app process.
+Physical-device UI and OCR validation are still required.
 
-## Architecture
+## Third-party components
 
-- `engine/Expression.kt`: standalone Kotlin expression AST, parser, complex and rational arithmetic.
-- `engine/Advanced.kt`: limited symbolic and numerical algorithms, matrices, vectors, statistics, and units.
-- `ui/State.kt`: calculation state, local history, angle preference and background evaluation.
-- `ui/CalculatorApp.kt`, `GraphScreen.kt`, `ToolsScreen.kt`: Compose screens and controls.
-- `MainActivity.kt`: Material 3 dynamic theme and Android entry point.
-
-## Scope and known limitations
-
-This is an original implementation, not a modified CalcES APK or full
-CalcES replacement. The uploaded app was statically analyzed for functional
-direction; no proprietary source, decompiled bytecode, graphics, manuals,
-premium data, keys, or assets are included. Calcora has its own app ID and cannot
-replace an installed CalcES instance.
-
-The original APK has evidence of a Symja-based CAS (and Apfloat/Hipparchus).
-Calcora instead uses an independently written small Kotlin engine.
-This release does not have full CAS feature parity, arbitrary-precision complex
-or transcendental evaluation, general symbolic integration, general algebraic
-equation solving, advanced distributions/regression, a programming console,
-OCR/account-backed services, the original formula book, or a rendered textbook
-math editor. Numerical algorithms are approximate and may be inaccurate for
-ill-conditioned inputs, discontinuities, singularities, oscillatory functions,
-or extreme values. A successful build is a prerequisite for release.
+- Apache Commons Math 3.6.1 — Apache License 2.0:
+  https://commons.apache.org/proper/commons-math/
+- Google ML Kit bundled Latin text recognition 16.0.1 — on-device:
+  https://developers.google.com/ml-kit/terms
+- AndroidX, Jetpack Compose, Kotlin and Kotlin coroutines: their respective
+  open-source licenses.

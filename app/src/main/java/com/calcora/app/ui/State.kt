@@ -16,6 +16,7 @@ import org.json.JSONObject
 data class HistoryItem(val expression:String,val result:String)
 class CalcState(app:Application):AndroidViewModel(app) {
     private val prefs=app.getSharedPreferences("calculator",0)
+    val session=MathSession()
     var input by mutableStateOf(TextFieldValue(""))
         private set
     var result by mutableStateOf("")
@@ -60,11 +61,9 @@ class CalcState(app:Application):AndroidViewModel(app) {
         viewModelScope.launch{
             try {
                 val (value,exact)=withContext(Dispatchers.Default){
-                    val e=Parser(expression).parse()
-                    val r=e.exact()
-                    val c=e.eval(vars,av)
-                    c.format() // reject undefined results
-                    c to r?.toString()
+                    val (c,r)=session.evaluate(expression,av,vars)
+                    c.format()
+                    c to r
                 }
                 ans=value;result=value.format();exactResult=exact?.takeIf{it!=result}
                 history=(listOf(HistoryItem(expression,exactResult ?: result))+history).take(100)

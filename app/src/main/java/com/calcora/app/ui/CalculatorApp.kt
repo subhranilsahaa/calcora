@@ -63,7 +63,7 @@ fun CalculatorApp(state:CalcState=viewModel()){
             when(current){
                 Page.CALCULATOR->CalculatorScreen(state)
                 Page.GRAPH->GraphScreen(state.angle)
-                Page.TOOLS->ToolsScreen(state.angle)
+                Page.TOOLS->ToolsScreen(state.angle,state){expression->state.clear();state.insert(expression);page=Page.CALCULATOR.name}
                 Page.HISTORY->HistoryScreen(state){state.recall(it);page=Page.CALCULATOR.name}
             }
         }
@@ -90,7 +90,13 @@ private fun CalculatorScreen(state:CalcState){
                         val shown=if(decimal) state.result else state.exactResult ?: state.result
                         if(state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         else if(state.error!=null)Text(state.error!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
-                        else Text(shown.ifBlank{"0"},style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Medium)
+                        else if(!decimal&&shown.matches(Regex("-?\\d+/\\d+"))){
+                            Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                Text(shown.substringBefore("/"),style=MaterialTheme.typography.headlineLarge)
+                                HorizontalDivider(Modifier.width(80.dp),color=MaterialTheme.colorScheme.onSurface)
+                                Text(shown.substringAfter("/"),style=MaterialTheme.typography.headlineLarge)
+                            }
+                        } else Text(shown.ifBlank{"0"},style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Medium)
                         if(!decimal && state.exactResult!=null)Text("≈ ${state.result}",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if(state.result.isNotBlank())IconButton(onClick={copy(context,if(decimal)state.result else state.exactResult?:state.result)}){Icon(Icons.Rounded.ContentCopy,"Copy result")}

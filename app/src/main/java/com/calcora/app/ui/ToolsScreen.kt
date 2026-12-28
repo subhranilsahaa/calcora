@@ -19,9 +19,9 @@ import kotlinx.coroutines.withContext
 import java.math.BigInteger
 import kotlin.math.*
 
-private val modes=listOf("Calculus","Equation","Matrix","Vector","Statistics","Units","Base-N","Table","Constants")
+private val modes=listOf("Calculus","Algebra","Equation","Matrix","Vector","Statistics","Regression","Distributions","Units","Base-N","Number","Table","Constants","Notebook","Formulas","Chemistry","Scan")
 @Composable
-fun ToolsScreen(angle:Angle){
+fun ToolsScreen(angle:Angle,state:CalcState,onUseExpression:(String)->Unit){
     var mode by rememberSaveable{mutableStateOf(modes.first())}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -37,6 +37,14 @@ fun ToolsScreen(angle:Angle){
                 "Units"->UnitTool()
                 "Base-N"->BaseTool()
                 "Table"->TableTool(angle)
+                "Algebra"->AlgebraTool()
+                "Regression"->RegressionTool()
+                "Distributions"->DistributionTool()
+                "Number"->NumberTool()
+                "Notebook"->NotebookTool(state)
+                "Formulas"->FormulaTool()
+                "Chemistry"->ChemistryTool()
+                "Scan"->ScanTool(onUseExpression)
                 "Constants"->ConstantsTool()
             }
         }
@@ -44,7 +52,7 @@ fun ToolsScreen(angle:Angle){
 }
 
 @Composable
-private fun Choice(label:String,options:List<String>,selected:String,onChange:(String)->Unit){
+internal fun Choice(label:String,options:List<String>,selected:String,onChange:(String)->Unit){
     var expanded by remember{mutableStateOf(false)}
     Column {
         Text(label,style=MaterialTheme.typography.labelMedium)
@@ -57,12 +65,12 @@ private fun Choice(label:String,options:List<String>,selected:String,onChange:(S
     }
 }
 @Composable
-private fun Field(value:String,onChange:(String)->Unit,label:String,modifier:Modifier=Modifier.fillMaxWidth(),support:String="",lines:Int=1){
+internal fun Field(value:String,onChange:(String)->Unit,label:String,modifier:Modifier=Modifier.fillMaxWidth(),support:String="",lines:Int=1){
     OutlinedTextField(value,{onChange(it.take(12000))},label={Text(label)},modifier=modifier,
         supportingText=if(support.isBlank())null else {{Text(support)}},minLines=lines,maxLines=maxOf(lines,1))
 }
 @Composable
-private fun Compute(label:String="Calculate",calc:()->String){
+internal fun Compute(label:String="Calculate",calc:()->String){
     var result by remember{mutableStateOf("")};var error by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     val scope=rememberCoroutineScope();val context=LocalContext.current
     Button(onClick={
@@ -142,7 +150,7 @@ private fun EquationTool(angle:Angle){
 }
 @Composable
 private fun MatrixTool(){
-    val ops=listOf("Determinant","Inverse","Rank","RREF","Transpose","A + B","A − B","A × B","Solve AX = B")
+    val ops=listOf("Determinant","Inverse","Rank","RREF","Transpose","A + B","A − B","A × B","Solve AX = B","Eigenvalues & vectors","SVD")
     var operation by rememberSaveable{mutableStateOf(ops.first())}
     var a by rememberSaveable{mutableStateOf("1, 2\n3, 4")}
     var b by rememberSaveable{mutableStateOf("2, 0\n1, 2")}
@@ -156,6 +164,8 @@ private fun MatrixTool(){
             "Determinant"->formatNumber(x.determinant());"Inverse"->x.inverse().formatMatrix()
             "Rank"->x.rank().toString();"RREF"->x.rref().formatMatrix();"Transpose"->x.transpose().formatMatrix()
             "Solve AX = B"->x.inverse().multiply(parseMatrix(b)).formatMatrix()
+            "Eigenvalues & vectors"->x.eigensystem()
+            "SVD"->x.svdSummary()
             "A + B"->x.add(parseMatrix(b)).formatMatrix();"A − B"->x.add(parseMatrix(b),true).formatMatrix()
             else->x.multiply(parseMatrix(b)).formatMatrix()
         }
@@ -211,13 +221,18 @@ private fun BaseTool(){
     val bases=linkedMapOf("Binary" to 2,"Octal" to 8,"Decimal" to 10,"Hexadecimal" to 16)
     var source by rememberSaveable{mutableStateOf("Decimal")}
     var value by rememberSaveable{mutableStateOf("255")}
+    var op by rememberSaveable{mutableStateOf("Convert")}
+    var b by rememberSaveable{mutableStateOf("1")}
     Text("Base-N",style=MaterialTheme.typography.headlineMedium)
     Choice("Input base",bases.keys.toList(),source){source=it}
-    Field(value,{value=it},"Integer")
-    Compute("Convert"){
+    Choice("Operation",listOf("Convert","AND","OR","XOR","NOT A","Left shift","Right shift"),op){op=it}
+    Field(value,{value=it},"Integer A")
+    if(op !in listOf("Convert","NOT A"))Field(b,{b=it},"Integer B")
+    Compute(if(op=="Convert")"Convert" else "Calculate"){
         require(value.length<=1024){"Number is too long"}
+        if(op!="Convert")baseOperation(value,b,bases.getValue(source),op) else {
         val number=BigInteger(value.trim(),bases.getValue(source))
-        bases.entries.joinToString("\n"){(name,radix)->"$name: ${number.toString(radix).uppercase()}"}
+        bases.entries.joinToString("\n"){(name,radix)->"$name: ${number.toString(radix).uppercase()}"}}
     }
 }
 @Composable

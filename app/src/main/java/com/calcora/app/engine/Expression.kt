@@ -109,13 +109,15 @@ sealed class Expr {
             val z=a.firstOrNull() ?: error("$name needs an argument")
             val ratio=if(angle==Angle.DEG) PI/180 else 1.0
             val t=z*Complex(ratio)
-            if(name in listOf("min","max","mod","ncr","npr","atan2")) require(a.size==2) { "$name requires two arguments" } else require(a.size==1) { "$name requires one argument" }
+            if(name in listOf("min","max","mod","ncr","npr","atan2","gcd","lcm")) require(a.size==2) { "$name requires two arguments" } else require(a.size==1) { "$name requires one argument" }
             when(name) {
                 "sin" -> t.sin(); "cos" -> t.cos(); "tan" -> t.sin()/t.cos()
                 "asin" -> Complex(asin(z.real())/ratio); "acos" -> Complex(acos(z.real())/ratio); "atan" -> Complex(atan(z.real())/ratio)
                 "sinh" -> Complex(sinh(z.real())); "cosh" -> Complex(cosh(z.real())); "tanh" -> Complex(tanh(z.real()))
                 "sqrt" -> z.sqrt(); "cbrt" -> Complex(Math.cbrt(z.real()))
                 "abs" -> Complex(z.abs()); "ln" -> z.log(); "log","log10" -> z.log()/Complex(ln(10.0)); "exp" -> z.exp()
+                "gamma"->Complex(org.apache.commons.math3.special.Gamma.gamma(z.real()));"erf"->Complex(org.apache.commons.math3.special.Erf.erf(z.real()));"erfc"->Complex(org.apache.commons.math3.special.Erf.erfc(z.real()));"sign"->Complex(sign(z.real()));
+                "gcd","lcm"->{val x=z.real();val y=a[1].real();require(x%1==0.0&&y%1==0.0&&abs(x)<1e15&&abs(y)<1e15){"Integer arguments required"};val u=BigInteger.valueOf(x.toLong()).abs();val v=BigInteger.valueOf(y.toLong()).abs();val g=u.gcd(v);Complex(if(name=="gcd")g.toDouble() else if(g==BigInteger.ZERO)0.0 else (u/g*v).toDouble())}
                 "floor"->Complex(floor(z.real()));"ceil"->Complex(ceil(z.real()));"round"->Complex(round(z.real()))
                 "re" -> Complex(z.re); "im" -> Complex(z.im); "arg"->Complex(z.arg()/ratio); "conj"->Complex(z.re,-z.im)
                 "min" -> Complex(min(z.real(),a[1].real())); "max"->Complex(max(z.real(),a[1].real()))
@@ -166,11 +168,11 @@ private fun combination(x:Double,y:Double,choose:Boolean):Double{
 }
 
 /** Recursive descent with right-associative exponentiation and implicit multiplication. */
-class Parser(raw:String) {
+class Parser(raw:String, private val userFunctions:Set<String> = emptySet()) {
     private val src=raw.replace("×","*").replace("÷","/").replace("−","-").replace("π","pi")
         .replace("√","sqrt").replace("²","^2").replace("³","^3").replace(" ","").replace("\n","")
     private var p=0
-    private val funcs=setOf("sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","abs","ln","log","log10","exp","floor","ceil","round","re","im","arg","conj","min","max","mod","atan2","ncr","npr")
+    private val funcs=setOf("sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","abs","ln","log","log10","exp","floor","ceil","round","re","im","arg","conj","min","max","mod","atan2","ncr","npr","gamma","erf","erfc","sign","gcd","lcm")
     private fun peek()=src.getOrNull(p)
     private fun take(c:Char):Boolean {if(peek()==c){p++;return true};return false}
     fun parse():Expr {require(src.isNotEmpty()){"Enter an expression"};require(src.length<=1200){"Expression is too long"}
@@ -212,7 +214,7 @@ class Parser(raw:String) {
             val start=p
             while(peek()?.let{it.isLetterOrDigit()||it=='_'}==true)p++
             val name=src.substring(start,p).lowercase(Locale.ROOT)
-            if(name in funcs && take('(')){
+            if((name in funcs || name in userFunctions) && take('(')){
                 val args=mutableListOf<Expr>()
                 if(!take(')')) {do{args+=sum()}while(take(','));require(take(')')){"Missing closing parenthesis"} }
                 return Expr.Fn(name,args)
