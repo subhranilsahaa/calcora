@@ -18,7 +18,7 @@ data class Complex(val re: Double, val im: Double = 0.0) {
         return Complex((re*b.re+im*b.im)/d,(im*b.re-re*b.im)/d)
     }
     fun abs() = hypot(re, im)
-    fun arg() = atan2(im,re)
+    fun arg() = if (im == 0.0 && re < 0.0) PI else atan2(im,re)
     fun log(): Complex {
         require(abs() > 0) { "Logarithm of zero" }
         return Complex(ln(abs()),arg())
