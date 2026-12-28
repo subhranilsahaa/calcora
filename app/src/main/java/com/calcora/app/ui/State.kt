@@ -40,11 +40,12 @@ class CalcState(app:Application):AndroidViewModel(app) {
         private set
     private var previewJob:Job?=null
     private var committed=false
+    private var previewValue:Complex?=null
     fun edit(value:TextFieldValue){
         if(busy||value.text.length>1200)return
         val changed=value.text!=input.text
         input=value
-        if(changed){committed=false;error=null;result="";exactResult=null;preview()}
+        if(changed){committed=false;error=null;result="";exactResult=null;previewValue=null;preview()}
     }
     private fun preview(){
         previewJob?.cancel()
@@ -55,7 +56,7 @@ class CalcState(app:Application):AndroidViewModel(app) {
             try{
                 val (value,exact)=withContext(Dispatchers.Default){session.evaluate(expression,av,vars)}
                 if(!busy&&input.text==expression&&angle==av&&!committed){
-                    result=value.format();exactResult=exact?.takeIf{it!=result}
+                    result=value.format();exactResult=exact?.takeIf{it!=result};previewValue=value
                 }
             }catch(e:CancellationException){throw e}catch(_:Exception){/* Incomplete input is not an error until equals. */}
         }
@@ -63,7 +64,7 @@ class CalcState(app:Application):AndroidViewModel(app) {
     fun insert(text:String) {
         if(busy)return
         if(committed){
-            val continued=text in listOf("+","−","-","×","÷","*","/","^","!","%","²","³")
+            val continued=text.startsWith("^")||text in listOf("+","−","-","×","÷","*","/","!","%","²","³")
             if(continued){input=TextFieldValue("ans",TextRange(3))}else{input=TextFieldValue("")}
             committed=false
         }
@@ -80,6 +81,19 @@ class CalcState(app:Application):AndroidViewModel(app) {
         val insertion=prefix+selected+suffix
         edit(TextFieldValue(input.text.replaceRange(a,b,insertion),TextRange(a+prefix.length+selected.length)))
     }
+    fun negate(){
+        if(busy)return
+        val source=if(committed)"ans" else input.text
+        committed=false
+        val next=when {
+            source.isBlank()->"-"
+            source=="-"->""
+            source.startsWith("-(")&&source.endsWith(")")->source.substring(2,source.length-1)
+            source.matches(Regex("-[0-9.]+"))->source.drop(1)
+            else->"-($source)"
+        }
+        edit(TextFieldValue(next,TextRange(next.length)))
+    }
     fun moveCursor(delta:Int){
         if(!busy) input=input.copy(selection=TextRange((input.selection.end+delta).coerceIn(0,input.text.length)))
     }
@@ -92,13 +106,13 @@ class CalcState(app:Application):AndroidViewModel(app) {
         val end=if(a==b&&input.text.getOrNull(start)=='('&&input.text.getOrNull(a)==')')a+1 else b
         edit(TextFieldValue(input.text.removeRange(start,end),TextRange(start)))
     }
-    fun clear(){if(!busy){previewJob?.cancel();committed=false;input=TextFieldValue("");result="";exactResult=null;error=null}}
-    fun setAngle(){angle=if(angle==Angle.DEG)Angle.RAD else Angle.DEG;prefs.edit().putString("angle",angle.name).apply();committed=false;result="";exactResult=null;error=null;preview()}
+    fun clear(){if(!busy){previewJob?.cancel();committed=false;input=TextFieldValue("");result="";exactResult=null;error=null;previewValue=null}}
+    fun setAngle(){if(busy)return;angle=if(angle==Angle.DEG)Angle.RAD else Angle.DEG;prefs.edit().putString("angle",angle.name).apply();committed=false;result="";exactResult=null;error=null;previewValue=null;preview()}
     fun recall(item:HistoryItem){clear();edit(TextFieldValue(item.expression,TextRange(item.expression.length)))}
     fun memoryRecall(){insert("mem")}
-    fun memoryAdd(){memory+=ans}
-    fun memorySubtract(){memory-=ans}
-    fun memoryClear(){memory=Complex(0.0)}
+    fun memoryAdd(){memory+=previewValue?:ans;preview()}
+    fun memorySubtract(){memory-=previewValue?:ans;preview()}
+    fun memoryClear(){memory=Complex(0.0);preview()}
     fun calculate(){
         if(busy||input.text.isBlank())return
         val expression=input.text;val av=angle;val vars=mapOf("ans" to ans,"mem" to memory)
@@ -106,7 +120,7 @@ class CalcState(app:Application):AndroidViewModel(app) {
         viewModelScope.launch{
             try {
                 val (value,exact)=withContext(Dispatchers.Default){session.evaluate(expression,av,vars)}
-                ans=value;result=value.format();exactResult=exact?.takeIf{it!=result};committed=true
+                ans=value;result=value.format();exactResult=exact?.takeIf{it!=result};previewValue=value;committed=true
                 if(history.firstOrNull()!=HistoryItem(expression,exactResult ?: result)){
                     history=(listOf(HistoryItem(expression,exactResult ?: result))+history).take(100)
                     saveHistory()

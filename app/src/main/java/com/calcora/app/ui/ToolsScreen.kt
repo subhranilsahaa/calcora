@@ -130,7 +130,7 @@ private fun CasTool(){
     var category by rememberSaveable{mutableStateOf("Calculus")}
     var function by rememberSaveable{mutableStateOf("Integrate")}
     val templates=mapOf(
-        "Integrate" to "Integrate(x*sin(x),x)","D" to "D(x^3+sin(x),x)","Limit" to "Limit(sin(x)/x,x==0)",
+        "Integrate" to "Integrate(x*sin(x),x)","D" to "D(x^3+sin(x),x)","Limit" to "Limit(sin(x)/x,x->0)",
         "Solve" to "Solve(x^3-2*x==0,x)","Factor" to "Factor(x^4-1)","Expand" to "Expand((x+1)^5)",
         "Det" to "Det({{1,2},{3,4}})","Inverse" to "Inverse({{1,2},{3,4}})","Eigenvalues" to "Eigenvalues({{1,2},{3,4}})",
         "N" to "N(Pi,50)","Sum" to "Sum(1/k^2,{k,1,Infinity})","Series" to "Series(sin(x),{x,0,7})",

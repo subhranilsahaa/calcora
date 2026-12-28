@@ -125,9 +125,9 @@ private fun CalculatorScreen(state:CalcState,keyboardOpen:Boolean){
             }
         }else{
             Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 7.dp)){
-                Display(state,decimal,focus,Modifier.weight(if(keyboardOpen)1f else if(advanced)2.4f else 3.3f),compact)
+                Display(state,decimal,focus,Modifier.weight(if(keyboardOpen)1f else if(advanced)2.65f else 3.3f),compact)
                 Controls(advanced,{advanced=!advanced},shift,{shift=(shift+1)%3},decimal,{decimal=!decimal},{if(keyboardOpen)keyboard?.hide() else showKeyboard=true},state)
-                if(!keyboardOpen) Keypad(state,advanced,shift,Modifier.weight(if(advanced)7.8f else 5f),compact,wide=false)
+                if(!keyboardOpen) Keypad(state,advanced,shift,Modifier.weight(if(advanced)7.65f else 5f),compact,wide=false)
                 else Button(onClick={state.calculate();keyboard?.hide()},modifier=Modifier.fillMaxWidth()){Text("Evaluate")}
             }
         }
@@ -164,7 +164,7 @@ private fun Display(state:CalcState,decimal:Boolean,focus:FocusRequester,modifie
         else {
             val resultText=if(shown.isNotBlank())"=  $shown" else " "
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-                Text(resultText,modifier=Modifier.horizontalScroll(rememberScrollState()).testTag("result"),fontSize=if(compact)26.sp else 34.sp,
+                Text(resultText,modifier=Modifier.horizontalScroll(rememberScrollState(),reverseScrolling=true).testTag("result"),fontSize=if(compact)26.sp else 34.sp,
                     fontWeight=FontWeight.SemiBold,maxLines=1,color=colors.primary)
             }
         }
@@ -235,7 +235,7 @@ private fun pressKey(label:String,state:CalcState){
         "M−"->state.memorySubtract()
         "MR"->state.memoryRecall()
         "MC"->state.memoryClear()
-        "±"->state.insert("-")
+        "±"->state.negate()
         "√"->state.template("sqrt(")
         "∛"->state.template("cbrt(")
         "xʸ"->state.insert("^")

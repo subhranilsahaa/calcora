@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.*
 
 private data class Plot(val expression:String,val points:List<Pair<Double,Double>>,val error:String?=null)
-private enum class GraphMode(val title:String){CARTESIAN("2D"),PARAMETRIC("Parametric"),POLAR("Polar"),SURFACE("3D")}
+private enum class GraphMode(val title:String){CARTESIAN("2D"),PARAMETRIC("Param."),POLAR("Polar"),SURFACE("3D")}
 @Composable
 fun GraphScreen(angle:Angle){
     var selection by rememberSaveable{mutableStateOf(GraphMode.CARTESIAN.name)}
