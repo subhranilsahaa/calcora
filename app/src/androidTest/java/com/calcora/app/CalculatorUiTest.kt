@@ -25,6 +25,12 @@ class CalculatorUiTest {
         image.recycle()
     }
 
+    private fun navigate(page:String){
+        rule.onNodeWithContentDescription("Open navigation menu").performClick()
+        rule.onNodeWithTag("nav:$page").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+    }
+
     @Test fun keypadFitsAndGraphIsUsable(){
         rule.onNodeWithTag("key:=").assertIsDisplayed()
         rule.onNodeWithTag("key:0").assertIsDisplayed()
@@ -36,6 +42,15 @@ class CalculatorUiTest {
         rule.onNodeWithTag("key:=").performClick()
         rule.waitUntil(5000){rule.onAllNodesWithText("=  15").fetchSemanticsNodes().isNotEmpty()}
         screenshot("calculator")
+        rule.onNodeWithContentDescription("Open navigation menu").performClick()
+        rule.onNodeWithTag("nav:CALCULATOR").assertIsDisplayed()
+        rule.onNodeWithTag("nav:GRAPH").assertIsDisplayed()
+        rule.onNodeWithTag("nav:TOOLS").assertIsDisplayed()
+        rule.onNodeWithTag("nav:HISTORY").assertIsDisplayed()
+        screenshot("navigation")
+        rule.onNodeWithContentDescription("Close navigation menu").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("key:=").assertIsDisplayed()
         rule.onNodeWithTag("expression").performClick()
         rule.onNodeWithTag("expression").performClick()
         rule.waitForIdle()
@@ -46,7 +61,7 @@ class CalculatorUiTest {
         rule.onNodeWithText("Apply").performClick()
         rule.waitUntil(5000){rule.onAllNodesWithTag("key:=").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("key:=").assertIsDisplayed()
-        rule.onNodeWithText("Graph").performClick()
+        navigate("GRAPH")
         rule.onNodeWithTag("graph-canvas").assertIsDisplayed()
         rule.onNodeWithText("sin(x)").assertIsDisplayed()
         rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
@@ -54,10 +69,13 @@ class CalculatorUiTest {
         rule.onNodeWithText("3D").performClick()
         rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
         screenshot("surface")
-        rule.onNodeWithText("Tools").performClick()
+        navigate("TOOLS")
         rule.onNodeWithText("Matrices").assertIsDisplayed()
         screenshot("tools")
-        rule.onNodeWithText("History").performClick()
+        navigate("HISTORY")
         rule.onNodeWithText("7+8").assertIsDisplayed()
+        navigate("CALCULATOR")
+        rule.onNodeWithTag("key:=").assertIsDisplayed()
+        rule.onNodeWithText("=  15").assertIsDisplayed()
     }
 }

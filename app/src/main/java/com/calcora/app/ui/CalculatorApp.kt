@@ -3,6 +3,7 @@ package com.calcora.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 
 private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.vector.ImageVector){
     CALCULATOR("Calculate",Icons.Rounded.Calculate),GRAPH("Graph",Icons.Rounded.ShowChart),
@@ -52,47 +54,70 @@ fun CalculatorApp(state:CalcState=viewModel()){
     val holder=rememberSaveableStateHolder()
     val keyboard=LocalSoftwareKeyboardController.current
     val keyboardOpen=WindowInsets.ime.getBottom(LocalDensity.current)>0
-    Scaffold(
-        containerColor=MaterialTheme.colorScheme.surface,
-        topBar={
-            Surface(color=MaterialTheme.colorScheme.surface){
-                Row(Modifier.statusBarsPadding().height(52.dp).fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(if(current==Page.CALCULATOR)"Calcora" else current.label,
-                        style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    if(current==Page.CALCULATOR) SmallControl(state.angle.name,onClick=state::setAngle,active=true)
-                    if(current==Page.HISTORY&&state.history.isNotEmpty()) IconButton(onClick=state::clearHistory){Icon(Icons.Rounded.DeleteOutline,"Clear history")}
+    val drawerState=rememberDrawerState(DrawerValue.Closed)
+    val scope=rememberCoroutineScope()
+
+    ModalNavigationDrawer(
+        drawerState=drawerState,
+        // Open explicitly, but allow swipe/scrim dismissal without stealing graph panning.
+        gesturesEnabled=drawerState.isOpen,
+        drawerContent={
+            ModalDrawerSheet(modifier=Modifier.width(280.dp)){
+                Row(Modifier.fillMaxWidth().padding(start=22.dp,end=8.dp,top=14.dp,bottom=12.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    Text("Calcora",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,
+                        modifier=Modifier.weight(1f))
+                    IconButton(onClick={scope.launch{drawerState.close()}}){
+                        Icon(Icons.Rounded.Close,"Close navigation menu")
+                    }
+                }
+                Page.entries.forEach{item->
+                    NavigationDrawerItem(
+                        label={Text(item.label)},
+                        selected=current==item,
+                        icon={Icon(item.icon,contentDescription=null)},
+                        onClick={
+                            keyboard?.hide()
+                            page=item.name
+                            scope.launch{drawerState.close()}
+                        },
+                        modifier=Modifier.padding(horizontal=12.dp,vertical=3.dp).testTag("nav:${item.name}")
+                    )
                 }
             }
-        },
-        bottomBar={
-            if(!keyboardOpen) Surface(color=MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.navigationBarsPadding().height(58.dp).fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-                    Page.entries.forEach{item->
-                        val selected=current==item
-                        val color=if(selected)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).clickable(role=Role.Tab){keyboard?.hide();page=item.name},
-                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                            Box(Modifier.width(48.dp).height(27.dp).clip(CircleShape).background(if(selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer),
-                                contentAlignment=Alignment.Center){Icon(item.icon,null,Modifier.size(22.dp),tint=color)}
-                            Text(item.label,fontSize=11.sp,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal,color=if(selected)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+        }
+    ){
+        Scaffold(
+            containerColor=MaterialTheme.colorScheme.surface,
+            topBar={
+                Surface(color=MaterialTheme.colorScheme.surface){
+                    Row(Modifier.statusBarsPadding().height(52.dp).fillMaxWidth().padding(start=4.dp,end=16.dp),
+                        verticalAlignment=Alignment.CenterVertically){
+                        IconButton(onClick={keyboard?.hide();scope.launch{drawerState.open()}}){
+                            Icon(Icons.Rounded.Menu,"Open navigation menu")
                         }
+                        Text(if(current==Page.CALCULATOR)"Calcora" else current.label,
+                            style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        if(current==Page.CALCULATOR)SmallControl(state.angle.name,onClick=state::setAngle,active=true)
+                        if(current==Page.HISTORY&&state.history.isNotEmpty())IconButton(onClick=state::clearHistory){Icon(Icons.Rounded.DeleteOutline,"Clear history")}
+                    }
+                }
+            }
+        ){padding->
+            Box(Modifier.fillMaxSize().padding(padding).imePadding()){
+                holder.SaveableStateProvider(page){
+                    when(current){
+                        Page.CALCULATOR->CalculatorScreen(state,keyboardOpen)
+                        Page.GRAPH->GraphScreen(state.angle)
+                        Page.TOOLS->ToolsScreen(state.angle,state){expression->state.clear();state.insert(expression);page=Page.CALCULATOR.name}
+                        Page.HISTORY->HistoryScreen(state){state.recall(it);page=Page.CALCULATOR.name}
                     }
                 }
             }
         }
-    ){padding->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding()){
-            holder.SaveableStateProvider(page){
-                when(current){
-                    Page.CALCULATOR->CalculatorScreen(state,keyboardOpen)
-                    Page.GRAPH->GraphScreen(state.angle)
-                    Page.TOOLS->ToolsScreen(state.angle,state){expression->state.clear();state.insert(expression);page=Page.CALCULATOR.name}
-                    Page.HISTORY->HistoryScreen(state){state.recall(it);page=Page.CALCULATOR.name}
-                }
-            }
-        }
     }
+    BackHandler(enabled=drawerState.isOpen){scope.launch{drawerState.close()}}
 }
 
 @Composable
