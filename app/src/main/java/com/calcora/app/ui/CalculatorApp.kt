@@ -75,7 +75,7 @@ fun CalculatorApp(state:CalcState=viewModel()){
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                             Box(Modifier.width(48.dp).height(27.dp).clip(CircleShape).background(if(selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer),
                                 contentAlignment=Alignment.Center){Icon(item.icon,null,Modifier.size(22.dp),tint=color)}
-                            Text(item.label,fontSize=11.sp,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal,color=color,maxLines=1)
+                            Text(item.label,fontSize=11.sp,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal,color=if(selected)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
                         }
                     }
                 }
@@ -146,7 +146,7 @@ private fun Display(state:CalcState,decimal:Boolean,focus:FocusRequester,modifie
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(colors.surfaceContainerLow).padding(horizontal=16.dp,vertical=if(compact)7.dp else 12.dp),
         verticalArrangement=Arrangement.SpaceBetween){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Text(if(state.memory.re!=0.0||state.memory.im!=0.0)"M" else "Expression",style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+            if(state.memory.re!=0.0||state.memory.im!=0.0)Text("M",style=MaterialTheme.typography.labelSmall,color=colors.primary)
             Spacer(Modifier.weight(1f))
             if(shown.isNotBlank()) Box(Modifier.size(28.dp).clip(CircleShape).clickable(role=Role.Button){copy(context,shown)},contentAlignment=Alignment.Center){
                 Icon(Icons.Rounded.ContentCopy,"Copy result",Modifier.size(16.dp),tint=colors.onSurfaceVariant)
