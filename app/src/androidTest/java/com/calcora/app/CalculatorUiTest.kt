@@ -3,6 +3,8 @@ package com.calcora.app
 import android.graphics.Bitmap
 import android.view.WindowInsets
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,7 +50,7 @@ class CalculatorUiTest {
         rule.onNodeWithTag("nav:TOOLS").assertIsDisplayed()
         rule.onNodeWithTag("nav:HISTORY").assertIsDisplayed()
         screenshot("navigation")
-        rule.onNodeWithContentDescription("Close navigation menu").performClick()
+        rule.onNode(hasContentDescription("Close navigation menu") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("key:=").assertIsDisplayed()
         rule.onNodeWithTag("expression").performClick()
