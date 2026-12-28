@@ -25,6 +25,7 @@ android {
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/versions/**")
             merges += "META-INF/services/**"
+            pickFirsts += setOf("graphml.xsd", "**/graphml.xsd")
         }
     }
 }

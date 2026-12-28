@@ -8,6 +8,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.calcora.app.engine.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -35,40 +38,81 @@ class CalcState(app:Application):AndroidViewModel(app) {
         private set
     var memory by mutableStateOf(Complex(0.0))
         private set
-    fun edit(value:TextFieldValue){if(!busy&&value.text.length<=1200){input=value;error=null;result="";exactResult=null}}
+    private var previewJob:Job?=null
+    private var committed=false
+    fun edit(value:TextFieldValue){
+        if(busy||value.text.length>1200)return
+        val changed=value.text!=input.text
+        input=value
+        if(changed){committed=false;error=null;result="";exactResult=null;preview()}
+    }
+    private fun preview(){
+        previewJob?.cancel()
+        if(input.text.isBlank())return
+        val expression=input.text;val av=angle;val vars=mapOf("ans" to ans,"mem" to memory)
+        previewJob=viewModelScope.launch {
+            delay(100)
+            try{
+                val (value,exact)=withContext(Dispatchers.Default){session.evaluate(expression,av,vars)}
+                if(!busy&&input.text==expression&&angle==av&&!committed){
+                    result=value.format();exactResult=exact?.takeIf{it!=result}
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){/* Incomplete input is not an error until equals. */}
+        }
+    }
     fun insert(text:String) {
         if(busy)return
+        if(committed){
+            val continued=text in listOf("+","−","-","×","÷","*","/","^","!","%","²","³")
+            if(continued){input=TextFieldValue("ans",TextRange(3))}else{input=TextFieldValue("")}
+            committed=false
+        }
         val a=input.selection.min;val b=input.selection.max
+        if(text==")"&&a==b&&input.text.getOrNull(a)==')'){input=input.copy(selection=TextRange(a+1));return}
         val new=input.text.replaceRange(a,b,text)
-        if(new.length<=1200)edit(TextFieldValue(new,TextRange(a+text.length)))
+        edit(TextFieldValue(new,TextRange(a+text.length)))
+    }
+    fun template(prefix:String,suffix:String=")") {
+        if(busy)return
+        if(committed){input=TextFieldValue("");committed=false}
+        val a=input.selection.min;val b=input.selection.max
+        val selected=input.text.substring(a,b)
+        val insertion=prefix+selected+suffix
+        edit(TextFieldValue(input.text.replaceRange(a,b,insertion),TextRange(a+prefix.length+selected.length)))
+    }
+    fun moveCursor(delta:Int){
+        if(!busy) input=input.copy(selection=TextRange((input.selection.end+delta).coerceIn(0,input.text.length)))
     }
     fun erase(){
+        if(busy)return
+        committed=false
         val a=input.selection.min;val b=input.selection.max
         if(a==b&&a==0)return
         val start=if(a==b)a-1 else a
-        edit(TextFieldValue(input.text.removeRange(start,b),TextRange(start)))
+        val end=if(a==b&&input.text.getOrNull(start)=='('&&input.text.getOrNull(a)==')')a+1 else b
+        edit(TextFieldValue(input.text.removeRange(start,end),TextRange(start)))
     }
-    fun clear(){edit(TextFieldValue(""))}
-    fun setAngle(){angle=if(angle==Angle.DEG)Angle.RAD else Angle.DEG;prefs.edit().putString("angle",angle.name).apply()}
-    fun recall(item:HistoryItem){edit(TextFieldValue(item.expression,TextRange(item.expression.length)))}
+    fun clear(){if(!busy){previewJob?.cancel();committed=false;input=TextFieldValue("");result="";exactResult=null;error=null}}
+    fun setAngle(){angle=if(angle==Angle.DEG)Angle.RAD else Angle.DEG;prefs.edit().putString("angle",angle.name).apply();committed=false;result="";exactResult=null;error=null;preview()}
+    fun recall(item:HistoryItem){clear();edit(TextFieldValue(item.expression,TextRange(item.expression.length)))}
     fun memoryRecall(){insert("mem")}
-    fun memoryAdd(){memory=memory+ans}
+    fun memoryAdd(){memory+=ans}
+    fun memorySubtract(){memory-=ans}
     fun memoryClear(){memory=Complex(0.0)}
     fun calculate(){
         if(busy||input.text.isBlank())return
         val expression=input.text;val av=angle;val vars=mapOf("ans" to ans,"mem" to memory)
-        busy=true;error=null
+        previewJob?.cancel();busy=true;error=null
         viewModelScope.launch{
             try {
-                val (value,exact)=withContext(Dispatchers.Default){
-                    val (c,r)=session.evaluate(expression,av,vars)
-                    c.format()
-                    c to r
+                val (value,exact)=withContext(Dispatchers.Default){session.evaluate(expression,av,vars)}
+                ans=value;result=value.format();exactResult=exact?.takeIf{it!=result};committed=true
+                if(history.firstOrNull()!=HistoryItem(expression,exactResult ?: result)){
+                    history=(listOf(HistoryItem(expression,exactResult ?: result))+history).take(100)
+                    saveHistory()
                 }
-                ans=value;result=value.format();exactResult=exact?.takeIf{it!=result}
-                history=(listOf(HistoryItem(expression,exactResult ?: result))+history).take(100)
-                saveHistory()
-            } catch(e:Exception){error=e.message?:"Calculation failed";result="";exactResult=null}
+            } catch(e:CancellationException){throw e}
+            catch(e:Exception){error=e.message?:"Calculation failed";result="";exactResult=null}
             finally{busy=false}
         }
     }

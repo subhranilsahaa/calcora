@@ -1,6 +1,16 @@
 package com.calcora.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -19,38 +29,123 @@ import kotlinx.coroutines.withContext
 import java.math.BigInteger
 import kotlin.math.*
 
-private val modes=listOf("Calculus","Algebra","Equation","Matrix","Vector","Statistics","Regression","Distributions","Units","Base-N","Number","Table","Constants","Notebook","Formulas","Chemistry","Scan")
+private data class ToolEntry(val key:String,val name:String,val detail:String,val icon:ImageVector)
+private val toolGroups=linkedMapOf(
+    "Mathematics" to listOf(
+        ToolEntry("CAS","Symbolic math","Exact algebra & calculus",Icons.Rounded.Functions),
+        ToolEntry("Calculus","Calculus","Derivatives & integrals",Icons.Rounded.Timeline),
+        ToolEntry("Algebra","Algebra","Expand & simplify",Icons.Rounded.Calculate),
+        ToolEntry("Equation","Equations","Find solutions",Icons.Rounded.Balance),
+        ToolEntry("Matrix","Matrices","Linear algebra",Icons.Rounded.GridOn),
+        ToolEntry("Vector","Vectors","Dot & cross products",Icons.Rounded.NorthEast),
+        ToolEntry("Table","Function table","Evaluate a range",Icons.Rounded.TableChart),
+        ToolEntry("Number","Number theory","Integers & factors",Icons.Rounded.Tag)
+    ),
+    "Data & probability" to listOf(
+        ToolEntry("Statistics","Statistics","Summarize data",Icons.Rounded.BarChart),
+        ToolEntry("Regression","Regression","Fit a model",Icons.Rounded.TrendingUp),
+        ToolEntry("Distributions","Distributions","PDF, CDF & probability",Icons.Rounded.ShowChart)
+    ),
+    "Everyday & science" to listOf(
+        ToolEntry("Units","Units","Convert measurements",Icons.Rounded.Straighten),
+        ToolEntry("Base-N","Base-N","Binary & hexadecimal",Icons.Rounded.Memory),
+        ToolEntry("Chemistry","Chemistry","Molar mass & equations",Icons.Rounded.Science),
+        ToolEntry("Constants","Constants","Physical quantities",Icons.Rounded.Speed),
+        ToolEntry("Formulas","Formulas","Quick reference",Icons.Rounded.MenuBook),
+        ToolEntry("Notebook","Notebook","Variables & functions",Icons.Rounded.EditNote),
+        ToolEntry("Scan","Scan","Read math from an image",Icons.Rounded.DocumentScanner)
+    )
+)
 @Composable
 fun ToolsScreen(angle:Angle,state:CalcState,onUseExpression:(String)->Unit){
-    var mode by rememberSaveable{mutableStateOf(modes.first())}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            modes.forEach{FilterChip(selected=mode==it,onClick={mode=it},label={Text(it)})}
+    var mode by rememberSaveable{mutableStateOf("")}
+    var search by rememberSaveable{mutableStateOf("")}
+    val holder=rememberSaveableStateHolder()
+    BackHandler(mode.isNotEmpty()){mode=""}
+    if(mode.isEmpty()){
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(18.dp),
+                placeholder={Text("Find a tool")},leadingIcon={Icon(Icons.Rounded.Search,null)},trailingIcon=if(search.isNotBlank()){{IconButton(onClick={search=""}){Icon(Icons.Rounded.Close,"Clear search")}}}else null)
+            var found=false
+            toolGroups.forEach{(group,entries)->
+                val filtered=entries.filter{search.isBlank()||(it.name+" "+it.detail+" "+group).contains(search.trim(),ignoreCase=true)}
+                if(filtered.isNotEmpty()){
+                    found=true
+                    Text(group,style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(start=4.dp))
+                    filtered.chunked(2).forEach{pair->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            pair.forEach{entry->
+                                Surface(onClick={mode=entry.key},shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.weight(1f)){
+                                    Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                        Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
+                                            Icon(entry.icon,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer)
+                                        }
+                                        Text(entry.name,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                        Text(entry.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,minLines=2)
+                                    }
+                                }
+                            }
+                            if(pair.size==1)Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            if(!found)Text("No matching tools",color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        key(mode){
-            when(mode){
-                "Calculus"->CalculusTool(angle)
-                "Equation"->EquationTool(angle)
-                "Matrix"->MatrixTool()
-                "Vector"->VectorTool()
-                "Statistics"->StatisticsTool()
-                "Units"->UnitTool()
-                "Base-N"->BaseTool()
-                "Table"->TableTool(angle)
-                "Algebra"->AlgebraTool()
-                "Regression"->RegressionTool()
-                "Distributions"->DistributionTool()
-                "Number"->NumberTool()
-                "Notebook"->NotebookTool(state)
-                "Formulas"->FormulaTool()
-                "Chemistry"->ChemistryTool()
-                "Scan"->ScanTool(onUseExpression)
-                "Constants"->ConstantsTool()
+    }else{
+        holder.SaveableStateProvider(mode){
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                TextButton(onClick={mode=""},contentPadding=PaddingValues(0.dp)){
+                    Icon(Icons.Rounded.ArrowBack,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("All tools")
+                }
+                when(mode){
+                    "CAS"->CasTool()
+                    "Calculus"->CalculusTool(angle)
+                    "Equation"->EquationTool(angle)
+                    "Matrix"->MatrixTool()
+                    "Vector"->VectorTool()
+                    "Statistics"->StatisticsTool()
+                    "Units"->UnitTool()
+                    "Base-N"->BaseTool()
+                    "Table"->TableTool(angle)
+                    "Algebra"->AlgebraTool()
+                    "Regression"->RegressionTool()
+                    "Distributions"->DistributionTool()
+                    "Number"->NumberTool()
+                    "Notebook"->NotebookTool(state)
+                    "Formulas"->FormulaTool()
+                    "Chemistry"->ChemistryTool()
+                    "Scan"->ScanTool(onUseExpression)
+                    "Constants"->ConstantsTool()
+                }
             }
         }
     }
 }
 
+@Composable
+private fun CasTool(){
+    var expression by rememberSaveable{mutableStateOf("Integrate(x*sin(x),x)")}
+    var precision by rememberSaveable{mutableStateOf("Exact")}
+    var category by rememberSaveable{mutableStateOf("Calculus")}
+    var function by rememberSaveable{mutableStateOf("Integrate")}
+    val templates=mapOf(
+        "Integrate" to "Integrate(x*sin(x),x)","D" to "D(x^3+sin(x),x)","Limit" to "Limit(sin(x)/x,x==0)",
+        "Solve" to "Solve(x^3-2*x==0,x)","Factor" to "Factor(x^4-1)","Expand" to "Expand((x+1)^5)",
+        "Det" to "Det({{1,2},{3,4}})","Inverse" to "Inverse({{1,2},{3,4}})","Eigenvalues" to "Eigenvalues({{1,2},{3,4}})",
+        "N" to "N(Pi,50)","Sum" to "Sum(1/k^2,{k,1,Infinity})","Series" to "Series(sin(x),{x,0,7})",
+        "Mean" to "Mean({1,2,3,4})","Simplify" to "Simplify(sin(x)^2+cos(x)^2)"
+    )
+    Text("Symbolic math",style=MaterialTheme.typography.headlineMedium)
+    Field(expression,{expression=it},"Math expression",support="Use == for equations, { } for lists, and parentheses for functions. Trigonometry uses radians.",lines=3)
+    Choice("Precision",listOf("Exact","15 digits","30 digits","50 digits","100 digits"),precision){precision=it}
+    Compute("Evaluate"){Cas.evaluate(expression,precision.substringBefore(" ").toIntOrNull())}
+    HorizontalDivider()
+    Text("Function library",style=MaterialTheme.typography.titleMedium)
+    Choice("Category",Cas.functionGroups.keys.toList(),category){category=it;function=Cas.functionGroups.getValue(it).first()}
+    Choice("Function",Cas.functionGroups.getValue(category),function){function=it}
+    FilledTonalButton(onClick={expression=templates[function]?:"$function("},modifier=Modifier.fillMaxWidth()){Text("Insert function")}
+}
 @Composable
 internal fun Choice(label:String,options:List<String>,selected:String,onChange:(String)->Unit){
     var expanded by remember{mutableStateOf(false)}
@@ -104,13 +199,13 @@ private fun CalculusTool(angle:Angle){
     Field(expression,{expression=it},"f(x)")
     if(operation in listOf("Derivative at x","Definite integral","Limit"))Field(a,{a=it},if(operation=="Definite integral")"Lower bound" else "x")
     if(operation=="Definite integral")Field(b,{b=it},"Upper bound")
-    if(operation.startsWith("Symbolic"))Text("Symbolic calculus uses radians and a limited rule set.",style=MaterialTheme.typography.bodySmall)
+    if(operation.startsWith("Symbolic"))Text("Symbolic calculus uses radians.",style=MaterialTheme.typography.bodySmall)
     Compute{
         val e=Parser(expression).parse()
         fun real(input:String)=Parser(input).parse().eval().real()
         when(operation){
-            "Symbolic derivative"->e.derivative().render()
-            "Symbolic integral"->e.antiderivative().render()+" + C"
+            "Symbolic derivative"->Cas.evaluate("D($expression,x)")
+            "Symbolic integral"->Cas.evaluate("Integrate($expression,x)")+" + C"
             "Limit"->"≈ "+formatNumber(numericalLimit(e.function(angle),real(a)))
             "Derivative at x"->"≈ "+formatNumber(numericalDerivative(e.function(angle),real(a)))
             "Definite integral"->"≈ "+formatNumber(integrate(e.function(angle),real(a),real(b)))
