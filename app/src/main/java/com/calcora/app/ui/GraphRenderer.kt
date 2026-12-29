@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.os.Build
 import com.calcora.app.engine.*
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -141,6 +142,7 @@ internal class SurfaceRenderer{
     private var px=floatArrayOf();private var py=floatArrayOf();private var pz=floatArrayOf()
     private var vertices=intArrayOf();private var series=intArrayOf();private var order=intArrayOf()
     private var depths=floatArrayOf();private var tones=floatArrayOf()
+    private var triangleCoordinates=floatArrayOf();private var triangleColors=intArrayOf();private var wireCoordinates=floatArrayOf()
     private var domain=1.0;private var zScale=1.0
     private fun prepare(g:SurfaceGeometry?){
         if(cached===g)return
@@ -150,6 +152,7 @@ internal class SurfaceRenderer{
         val n=g.meshes.sumOf{it.xs.size};val f=g.meshes.sumOf{it.faces.size/4}
         xs=DoubleArray(n);ys=DoubleArray(n);zs=DoubleArray(n);px=FloatArray(n);py=FloatArray(n);pz=FloatArray(n)
         vertices=IntArray(f*4);series=IntArray(f);order=IntArray(f){it};depths=FloatArray(f);tones=FloatArray(f)
+        triangleCoordinates=FloatArray(f*12);triangleColors=IntArray(f*6);wireCoordinates=FloatArray(f*16)
         val finite=g.meshes.flatMap{it.zs.filter(Double::isFinite).map(::abs)}.sorted()
         zScale=max(domain*.35,finite.getOrElse((finite.size*.97).toInt().coerceAtMost(finite.lastIndex)){domain})
         var offset=0;var face=0
@@ -196,7 +199,35 @@ internal class SurfaceRenderer{
         }
         for(i in order.indices){val k=i*4;depths[i]=(pz[vertices[k]]+pz[vertices[k+1]]+pz[vertices[k+2]]+pz[vertices[k+3]])*.25f}
         if(order.isNotEmpty())sort(0,order.lastIndex)
-        for(f in order){
+        if(doc.wireframe&&order.isNotEmpty()){
+            // Group segments per series and submit one drawLines per mesh.
+            var offset=0
+            for(index in 0..2){
+                val start=offset
+                for(f in order){
+                    if(series[f]!=index)continue
+                    for(j in 0..3){
+                        val a=vertices[f*4+j];val b=vertices[f*4+(j+1)%4]
+                        wireCoordinates[offset++]=px[a];wireCoordinates[offset++]=py[a];wireCoordinates[offset++]=px[b];wireCoordinates[offset++]=py[b]
+                    }
+                }
+                if(offset>start){paint.style=Paint.Style.STROKE;paint.strokeWidth=.8f*density;paint.color=palette.series[index%palette.series.size];canvas.drawLines(wireCoordinates,start,offset-start,paint)}
+            }
+        }else if(Build.VERSION.SDK_INT>=29&&canvas.isHardwareAccelerated&&order.isNotEmpty()){
+            // Batch the sorted quads as triangles into a single native draw.
+            // This avoids thousands of path commands per rotation frame.
+            var coordinate=0;var colorIndex=0
+            for(f in order){
+                val k=f*4;val a=vertices[k];val b=vertices[k+1];val c=vertices[k+2];val d=vertices[k+3]
+                val base=palette.series[series[f]%palette.series.size]
+                val normal=((px[b]-px[a])*(py[d]-py[a])-(py[b]-py[a])*(px[d]-px[a]))
+                val shaded=mix(palette.background,base,.42+tones[f]*.51+(if(normal>0).06 else 0.0))
+                fun vertex(i:Int){triangleCoordinates[coordinate++]=px[i];triangleCoordinates[coordinate++]=py[i];triangleColors[colorIndex++]=shaded}
+                vertex(a);vertex(b);vertex(c);vertex(a);vertex(c);vertex(d)
+            }
+            paint.style=Paint.Style.FILL;paint.color=Color.WHITE
+            canvas.drawVertices(Canvas.VertexMode.TRIANGLES,triangleCoordinates.size,triangleCoordinates,0,null,0,triangleColors,0,null,0,0,paint)
+        }else for(f in order){
             val k=f*4;val a=vertices[k];val b=vertices[k+1];val c=vertices[k+2];val d=vertices[k+3]
             path.rewind();path.moveTo(px[a],py[a]);path.lineTo(px[b],py[b]);path.lineTo(px[c],py[c]);path.lineTo(px[d],py[d]);path.close()
             val base=palette.series[series[f]%palette.series.size]

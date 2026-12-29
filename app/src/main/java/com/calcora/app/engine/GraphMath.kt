@@ -334,12 +334,33 @@ private suspend fun sampleImplicit(index:Int,function:ImplicitFunction,b:GraphBo
             if(added>0)fills.gap()
         }
     }
-    for(j in 0 until ny){ctx.ensureActive();for(i in 0 until nx){
-        val x=b.left+i*dx;val y=b.bottom+j*dy
-        val a=at(i,j);val c=at(i+1,j);val d=at(i+1,j+1);val e=at(i,j+1)
-        triangle(x,y,a,x+dx,y,c,x+dx,y+dy,d)
-        triangle(x,y,a,x+dx,y+dy,d,x,y+dy,e)
-    }}
+    for(j in 0 until ny){
+        ctx.ensureActive()
+        var runStart=-1
+        val y=b.bottom+j*dy
+        fun flush(end:Int){
+            if(runStart<0)return
+            val x1=b.left+runStart*dx;val x2=b.left+end*dx
+            fills.point(x1,y);fills.point(x2,y);fills.point(x2,y+dy);fills.point(x1,y+dy);fills.gap()
+            runStart=-1
+        }
+        for(i in 0 until nx){
+            val x=b.left+i*dx
+            val a=at(i,j);val c=at(i+1,j);val d=at(i+1,j+1);val e=at(i,j+1)
+            val finite=a.isFinite()&&c.isFinite()&&d.isFinite()&&e.isFinite()
+            if(fill&&finite&&function.inside(a)&&function.inside(c)&&function.inside(d)&&function.inside(e)){
+                // Merge adjacent filled cells into strips. Only boundary cells
+                // need clipped triangles, dramatically reducing Path complexity.
+                if(runStart<0)runStart=i
+                continue
+            }
+            flush(i)
+            if(finite&&((a>0&&c>0&&d>0&&e>0)||(a<0&&c<0&&d<0&&e<0)))continue
+            triangle(x,y,a,x+dx,y,c,x+dx,y+dy,d)
+            triangle(x,y,a,x+dx,y+dy,d,x,y+dy,e)
+        }
+        flush(nx)
+    }
     return CurveGeometry(index,segments=paths.array(),polygons=fills.array(),strictBoundary=function.relation==Relation.LESS||function.relation==Relation.GREATER)
 }
 

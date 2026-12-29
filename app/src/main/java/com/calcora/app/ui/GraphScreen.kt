@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import com.calcora.app.engine.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.collect
 import kotlin.math.*
 
 @Composable
@@ -86,7 +88,11 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
     val scope=rememberCoroutineScope()
     val colors=MaterialTheme.colorScheme
     val density=LocalDensity.current.density
-    val series=remember(colors){listOf(colors.primary,colors.tertiary,Color(0xFF69BCA4),Color(0xFFE4A256),Color(0xFF9D8CE4),Color(0xFFEA8196),Color(0xFF5EA8E0),Color(0xFFB2B95D))}
+    val series=remember(colors){
+        val dark=colors.surface.red+colors.surface.green+colors.surface.blue<1.5f
+        if(dark)listOf(colors.primary,colors.tertiary,Color(0xFF69BCA4),Color(0xFFE4A256),Color(0xFF9D8CE4),Color(0xFFEA8196),Color(0xFF5EA8E0),Color(0xFFB2B95D))
+        else listOf(colors.primary,colors.tertiary,Color(0xFF13785F),Color(0xFF9C5508),Color(0xFF6A50B5),Color(0xFFBA3E61),Color(0xFF176DAB),Color(0xFF65751E))
+    }
     val palette=remember(colors,series){GraphPalette(colors.surfaceContainerLowest.toArgb(),colors.outlineVariant.copy(alpha=1f).toArgb(),colors.outline.toArgb(),colors.onSurfaceVariant.toArgb(),series.map{it.toArgb()}.toIntArray())}
     val compiled=remember(doc){if(is3D||kind!=GraphKind.CARTESIAN)emptyMap() else doc.curves.mapIndexedNotNull{i,c->if(!c.visible)null else runCatching{i to cartesianFunction(c.expression,doc)}.getOrNull()}.toMap()}
     val latestCompiled=rememberUpdatedState(compiled)
@@ -138,17 +144,20 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
             sampling=false
         }else if(canvasSize.width>0&&canvasSize.height>0){
             val aspect=canvasSize.height.toDouble()/canvasSize.width
-            snapshotFlow{view.value}.collectLatest{v->
+            snapshotFlow{view.value}.conflate().collect{v->
                 val visible=v.bounds(aspect);val cache=plot.value
                 val reusable=cache!=null&&cache.doc==sampleDoc&&when(kind){
                     GraphKind.CARTESIAN->cache.bounds.left<=visible.left&&cache.bounds.right>=visible.right&&visible.width/cache.sampledSpan in .6..1.45
                     GraphKind.IMPLICIT->cache.bounds.contains(visible)&&visible.width/cache.sampledSpan in .65..1.22
                     else->true
                 }
-                if(reusable){sampling=false;return@collectLatest}
+                if(reusable){sampling=false;return@collect}
                 sampling=true
-                if(cache!=null)delay(65)
-                plot.value=withContext(Dispatchers.Default){sampleGraph(sampleDoc,visible,canvasSize.width,canvasSize.height)}
+                if(cache!=null)delay(24)
+                // Conflate updates rather than cancelling work on every frame.
+                // A long drag beyond the overscan still receives fresh geometry.
+                val latest=view.value.bounds(aspect)
+                plot.value=withContext(Dispatchers.Default){sampleGraph(sampleDoc,latest,(canvasSize.width/density*1.5f).toInt(),(canvasSize.height/density*1.5f).toInt())}
                 sampling=false
             }
         }
@@ -307,9 +316,10 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=10.dp).padding(bottom=8.dp)){
         val wide=!focus&&maxWidth>=520.dp&&(maxWidth>maxHeight*1.1f||maxWidth>=720.dp)
+        val sidebarWidth=if(maxWidth>=840.dp)320.dp else 265.dp
         if(wide){
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                Column(Modifier.width(if(maxWidth>=840.dp)320.dp else 265.dp).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.width(sidebarWidth).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Toolbar()
                     Box(Modifier.weight(1f)){Chips(true)}
                     Status();Controls()
