@@ -10,9 +10,16 @@ or account requirements.
 - Adaptive, non-scrolling scientific keypad, cursor controls, live calculation previews,
   optional system keyboard, exact rational arithmetic, complex numbers, degrees/radians,
   Ans, memory, and local history.
-- Interactive Cartesian, parametric and polar plots with labeled equal-scale axes,
-  trace, pan, pinch zoom and rotatable shaded 3D surfaces. Graph angle is independent
-  of the calculator and defaults to radians.
+- Chart-first graphing: Cartesian, parametric, polar, implicit equations and inequalities,
+  point/scatter series, and up to three rotatable 3D surfaces. Up to eight 2D series,
+  adjustable a/b/c parameters, custom intervals, grid/axis toggles and detail levels.
+  Independent radian/degree setting, equal-scale 2D axes, pinch zoom, inertial pan,
+  trace, fit/reset, landscape side panel and distraction-free chart mode.
+- Cached, overscanned adaptive sampling on a worker thread and native Canvas paths;
+  3D mesh generation is independent of camera movement. Saved graph workspaces and
+  a built-in equation gallery, all stored locally. Export plots as PNG.
+- Graph-specific value tables, numerical roots, intersections, slopes, extrema and
+  signed integrals. Numerical methods may miss roots or discontinuities.
 - Symbolic derivative, integral, simplification, numerical integral, derivative and limits.
 - Offline computer algebra through the independently licensed Symja library, with a
   mathematical function allowlist and a dedicated exact/precision evaluation screen.

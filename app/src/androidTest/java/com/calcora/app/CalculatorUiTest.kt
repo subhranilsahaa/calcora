@@ -1,6 +1,8 @@
 package com.calcora.app
 
 import android.graphics.Bitmap
+import android.content.pm.ActivityInfo
+import androidx.compose.ui.geometry.Offset
 import android.view.WindowInsets
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.Role
@@ -68,9 +70,39 @@ class CalculatorUiTest {
         rule.onNodeWithText("sin(x)").assertIsDisplayed()
         rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
         screenshot("graph")
-        rule.onNodeWithText("3D").performClick()
+        rule.onNodeWithContentDescription("Zoom in").performClick()
+        rule.onNodeWithTag("graph-canvas").performTouchInput{swipe(center,center+Offset(-80f,40f),300)}
+        rule.onNodeWithContentDescription("Trace curve").performClick()
+        rule.onNodeWithTag("graph-canvas").performTouchInput{click(center)}
+        rule.onNodeWithTag("trace-readout").assertIsDisplayed()
+        screenshot("graph-trace")
+        rule.onNodeWithContentDescription("Trace curve").performClick()
+        rule.onNodeWithContentDescription("Edit functions").performClick()
+        rule.onNodeWithTag("curve-field-0").performTextReplacement("sin(x)")
+        rule.onNodeWithText("Plot").performClick()
+        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithContentDescription("Graph workspaces").performClick()
+        rule.onNodeWithTag("workspace-name").performTextReplacement("Test workspace")
+        rule.onNodeWithText("Save current graph").performClick()
+        rule.onNodeWithText("Test workspace").assertExists()
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithContentDescription("Graph mode").performClick()
+        rule.onNodeWithText("Implicit / inequality").performClick()
+        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
+        screenshot("implicit")
+        rule.onNodeWithContentDescription("Graph mode").performClick()
+        rule.onNodeWithText("3D surface").performClick()
         rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("graph-canvas").performTouchInput{swipe(center,center+Offset(80f,45f),300)}
         screenshot("surface")
+        rule.onNodeWithContentDescription("Toggle wireframe").performClick()
+        screenshot("surface-wireframe")
+        rule.onNodeWithContentDescription("Toggle wireframe").performClick()
+        rule.runOnIdle{rule.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}
+        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
+        screenshot("graph-landscape")
+        rule.runOnIdle{rule.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
+        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
         navigate("TOOLS")
         rule.onNodeWithText("Matrices").assertIsDisplayed()
         screenshot("tools")
