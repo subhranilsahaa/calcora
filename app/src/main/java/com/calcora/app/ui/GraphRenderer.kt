@@ -70,7 +70,7 @@ internal class PlotRenderer {
         fun px(x:Double)=(w/2+(x-view.x)*scale).toFloat()
         fun py(y:Double)=(h/2-(y-view.y)*scale).toFloat()
         canvas.save();canvas.clipRect(0f,0f,w,h);canvas.drawColor(palette.background)
-        val step=niceGraphTick(64*density/scale)
+        val step=niceGraphTick(54*density/scale)
         val zeroX=px(0.0);val zeroY=py(0.0)
         labels.color=palette.text;labels.textSize=11*density
         pen.style=Paint.Style.STROKE;pen.strokeWidth=.65f*density;pen.color=palette.grid

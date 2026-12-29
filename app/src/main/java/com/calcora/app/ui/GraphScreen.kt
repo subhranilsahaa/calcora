@@ -234,7 +234,7 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
             if(!is3D)GraphBottomAction("Analyze and table","Analyze",Icons.Rounded.Functions,{analysis=true},Modifier.weight(1f),enabled=doc.curves.any{it.visible})
             GraphBottomAction("Fit graph","Fit",Icons.Rounded.CenterFocusStrong,{fit()},Modifier.weight(1f),enabled=ready)
             if(is3D)GraphBottomAction("Toggle wireframe","Mesh",Icons.Rounded.GridOn,{docState.value=doc.copy(wireframe=!doc.wireframe)},Modifier.weight(1f),active=doc.wireframe)
-            GraphBottomAction("Export graph","Save",Icons.Rounded.FileDownload,{exporter.launch("Calcora-graph.png")},Modifier.weight(1f),enabled=ready)
+            GraphBottomAction("Export graph","Export",Icons.Rounded.FileDownload,{exporter.launch("Calcora-graph.png")},Modifier.weight(1f),enabled=ready)
             GraphBottomAction(if(focus)"Exit full graph" else "Full graph",if(focus)"Exit" else "Full",if(focus)Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,{focus=!focus},Modifier.weight(1f))
         }
     }
@@ -360,7 +360,7 @@ private fun CurveChip(curve:GraphCurve,color:Color,selected:Boolean,error:Boolea
     Surface(onClick=onClick,shape=RoundedCornerShape(14.dp),color=if(selected)colors.secondaryContainer else colors.surfaceContainerLow,modifier=modifier.height(42.dp)){
         Row(Modifier.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Box(Modifier.size(9.dp).clip(CircleShape).background(if(curve.visible)color else colors.outlineVariant))
-            Text(curve.expression.ifBlank{"Empty function"},style=MaterialTheme.typography.bodyMedium,color=if(!curve.visible)colors.outline else colors.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,false))
+            Text(curve.expression.ifBlank{"Empty function"},style=MaterialTheme.typography.bodyMedium,color=if(!curve.visible)colors.outline else if(selected)colors.onSecondaryContainer else colors.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,false))
             if(error)Icon(Icons.Rounded.ErrorOutline,null,Modifier.size(16.dp),tint=colors.error)
         }
     }

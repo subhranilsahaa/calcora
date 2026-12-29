@@ -77,6 +77,9 @@ class CalculatorUiTest {
         rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
         screenshot("graph")
         rule.onNodeWithContentDescription("Zoom in").performClick()
+        rule.onNodeWithTag("graph-canvas").performTouchInput{
+            pinch(center-Offset(52f,0f),center-Offset(87f,0f),center+Offset(52f,0f),center+Offset(87f,0f),300)
+        }
         rule.onNodeWithTag("graph-canvas").performTouchInput{swipe(center,center+Offset(-80f,40f),300)}
         rule.onNodeWithContentDescription("Trace curve").performClick()
         rule.onNodeWithTag("graph-canvas").performTouchInput{click(center)}
@@ -94,7 +97,7 @@ class CalculatorUiTest {
         rule.onNodeWithText("Test workspace").assertExists()
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithContentDescription("Analyze and table").performClick()
-        rule.onNodeWithText("Calculate").performClick()
+        rule.onNode(hasText("Calculate") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)).performClick()
         rule.waitUntil(10000){rule.onAllNodesWithTag("analysis-result").fetchSemanticsNodes().isNotEmpty()}
         screenshot("graph-analysis")
         rule.onNodeWithText("Close").performClick()
