@@ -2,6 +2,7 @@ package com.calcora.app
 
 import android.graphics.Bitmap
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.compose.ui.geometry.Offset
 import android.view.WindowInsets
 import androidx.compose.ui.test.*
@@ -23,6 +24,11 @@ class CalculatorUiTest {
     private fun screenshot(name:String){
         rule.waitForIdle()
         val instrumentation=InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        // Composition idle alone does not guarantee SurfaceFlinger presented
+        // the new frame (especially on a headless GPU emulator).
+        Thread.sleep(450)
+        rule.waitForIdle()
         val dir=File(instrumentation.targetContext.getExternalFilesDir(null),"screenshots").apply{mkdirs()}
         val image=instrumentation.uiAutomation.takeScreenshot() ?: return
         File(dir,"$name.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
@@ -74,6 +80,7 @@ class CalculatorUiTest {
         rule.onNodeWithTag("graph-canvas").performTouchInput{swipe(center,center+Offset(-80f,40f),300)}
         rule.onNodeWithContentDescription("Trace curve").performClick()
         rule.onNodeWithTag("graph-canvas").performTouchInput{click(center)}
+        rule.waitUntil(5000){rule.onAllNodesWithTag("trace-readout").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("trace-readout").assertIsDisplayed()
         screenshot("graph-trace")
         rule.onNodeWithContentDescription("Trace curve").performClick()
@@ -86,6 +93,20 @@ class CalculatorUiTest {
         rule.onNodeWithText("Save current graph").performClick()
         rule.onNodeWithText("Test workspace").assertExists()
         rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithContentDescription("Analyze and table").performClick()
+        rule.onNodeWithText("Calculate").performClick()
+        rule.waitUntil(10000){rule.onAllNodesWithTag("analysis-result").fetchSemanticsNodes().isNotEmpty()}
+        screenshot("graph-analysis")
+        rule.onNodeWithText("Close").performClick()
+        for(mode in listOf("Parametric","Polar","Points / scatter")){
+            rule.onNodeWithContentDescription("Graph mode").performClick()
+            rule.onNodeWithText(mode).performClick()
+            rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
+            screenshot("graph-"+mode.substringBefore(' ').lowercase())
+        }
+        rule.onNodeWithContentDescription("Graph workspaces").performClick()
+        rule.onNodeWithText("Test workspace").performClick()
+        rule.waitUntil(15000){rule.onAllNodesWithText("sin(x)").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithContentDescription("Graph mode").performClick()
         rule.onNodeWithText("Implicit / inequality").performClick()
         rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Plotted functions").fetchSemanticsNodes().isNotEmpty()}
@@ -99,10 +120,10 @@ class CalculatorUiTest {
         screenshot("surface-wireframe")
         rule.onNodeWithContentDescription("Toggle wireframe").performClick()
         rule.runOnIdle{rule.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}
-        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(15000){rule.activity.resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE&&rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
         screenshot("graph-landscape")
         rule.runOnIdle{rule.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
-        rule.waitUntil(15000){rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(15000){rule.activity.resources.configuration.orientation==Configuration.ORIENTATION_PORTRAIT&&rule.onAllNodesWithContentDescription("Rendered surface").fetchSemanticsNodes().isNotEmpty()}
         navigate("TOOLS")
         rule.onNodeWithText("Matrices").assertIsDisplayed()
         screenshot("tools")

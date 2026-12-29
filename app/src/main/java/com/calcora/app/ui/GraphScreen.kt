@@ -135,8 +135,8 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
         }
     }
     DisposableEffect(store,kind){onDispose{store.saveCurrent(snapshot())}}
+    LaunchedEffect(sampleDoc){trace.value=null}
     LaunchedEffect(sampleDoc,canvasSize){
-        trace.value=null
         if(is3D){
             if(surface.value?.doc==sampleDoc)return@LaunchedEffect
             sampling=true
@@ -229,25 +229,31 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
         }
     }
     @Composable fun Controls(){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-            if(!is3D)GraphAction("Trace curve",Icons.Rounded.MyLocation,{tracing=!tracing;if(!tracing)trace.value=null},active=tracing)
-            if(!is3D)GraphAction("Analyze and table",Icons.Rounded.Functions,{analysis=true},enabled=doc.curves.any{it.visible})
-            GraphAction("Fit graph",Icons.Rounded.CenterFocusStrong,{fit()},enabled=ready)
-            if(is3D)GraphAction("Toggle wireframe",Icons.Rounded.GridOn,{docState.value=doc.copy(wireframe=!doc.wireframe)},active=doc.wireframe)
-            GraphAction("Export graph",Icons.Rounded.FileDownload,{exporter.launch("Calcora-graph.png")},enabled=ready)
-            GraphAction(if(focus)"Exit full graph" else "Full graph",if(focus)Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,{focus=!focus})
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically){
+            if(!is3D)GraphBottomAction("Trace curve","Trace",Icons.Rounded.MyLocation,{tracing=!tracing;if(!tracing)trace.value=null},Modifier.weight(1f),active=tracing)
+            if(!is3D)GraphBottomAction("Analyze and table","Analyze",Icons.Rounded.Functions,{analysis=true},Modifier.weight(1f),enabled=doc.curves.any{it.visible})
+            GraphBottomAction("Fit graph","Fit",Icons.Rounded.CenterFocusStrong,{fit()},Modifier.weight(1f),enabled=ready)
+            if(is3D)GraphBottomAction("Toggle wireframe","Mesh",Icons.Rounded.GridOn,{docState.value=doc.copy(wireframe=!doc.wireframe)},Modifier.weight(1f),active=doc.wireframe)
+            GraphBottomAction("Export graph","Save",Icons.Rounded.FileDownload,{exporter.launch("Calcora-graph.png")},Modifier.weight(1f),enabled=ready)
+            GraphBottomAction(if(focus)"Exit full graph" else "Full graph",if(focus)"Exit" else "Full",if(focus)Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,{focus=!focus},Modifier.weight(1f))
         }
     }
     @Composable fun Status(){
         val tr by trace
         val message=exportMessage?:errors.firstOrNull()?.let{(i,e)->"Function ${i+1}: $e"}
-        if(tr!=null&&!is3D){
-            val value=tr!!
-            Surface(shape=RoundedCornerShape(12.dp),color=colors.surfaceContainerLow,modifier=Modifier.fillMaxWidth().testTag("trace-readout")){
-                Text("x = ${formatNumber(value.x)}    y = ${formatNumber(value.y)}",Modifier.padding(horizontal=10.dp,vertical=8.dp),style=MaterialTheme.typography.labelMedium,color=series[value.index%series.size],maxLines=2)
-            }
-        }else if(message!=null)Text(message,Modifier.padding(horizontal=4.dp),style=MaterialTheme.typography.labelSmall,color=if(exportMessage!=null)colors.primary else colors.error,maxLines=2,overflow=TextOverflow.Ellipsis)
-        else if(!focus)Text(if(is3D)"Drag to rotate · Pinch to zoom" else if(tracing)"Drag the chart to inspect the selected curve" else "Drag to pan · Pinch to zoom",Modifier.padding(horizontal=4.dp),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+        // Keep the same measured height when the trace value appears. Otherwise
+        // the viewport jumps under a finger and invalidates the sampled cache.
+        Box(Modifier.fillMaxWidth().height(36.dp),contentAlignment=Alignment.CenterStart){
+            if(tr!=null&&!is3D){
+                val value=tr!!
+                Surface(shape=RoundedCornerShape(12.dp),color=colors.surfaceContainerLow,modifier=Modifier.fillMaxSize().testTag("trace-readout")){
+                    Box(Modifier.padding(horizontal=10.dp),contentAlignment=Alignment.CenterStart){
+                        Text("x = ${formatNumber(value.x)}    y = ${formatNumber(value.y)}",style=MaterialTheme.typography.labelMedium,color=series[value.index%series.size],maxLines=2,overflow=TextOverflow.Ellipsis)
+                    }
+                }
+            }else if(message!=null)Text(message,Modifier.padding(horizontal=4.dp),style=MaterialTheme.typography.labelSmall,color=if(exportMessage!=null)colors.primary else colors.error,maxLines=2,overflow=TextOverflow.Ellipsis)
+            else if(!focus)Text(if(is3D)"Drag to rotate · Pinch to zoom" else if(tracing)"Drag the chart to inspect the selected curve" else "Drag to pan · Pinch to zoom",Modifier.padding(horizontal=4.dp),style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+        }
     }
     @Composable fun Chart(modifier:Modifier){
         Box(modifier.clip(RoundedCornerShape(22.dp)).background(colors.surfaceContainerLowest)){
@@ -330,7 +336,7 @@ private fun GraphPane(store:GraphStore,kind:GraphKind,onSelect:(GraphKind)->Unit
             Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(!focus){Toolbar();Chips(false)}
                 Chart(Modifier.weight(1f).fillMaxWidth())
-                Status();Controls()
+                if(!focus||tracing||exportMessage!=null||errors.isNotEmpty())Status();Controls()
             }
         }
     }
@@ -356,6 +362,20 @@ private fun CurveChip(curve:GraphCurve,color:Color,selected:Boolean,error:Boolea
             Box(Modifier.size(9.dp).clip(CircleShape).background(if(curve.visible)color else colors.outlineVariant))
             Text(curve.expression.ifBlank{"Empty function"},style=MaterialTheme.typography.bodyMedium,color=if(!curve.visible)colors.outline else colors.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,false))
             if(error)Icon(Icons.Rounded.ErrorOutline,null,Modifier.size(16.dp),tint=colors.error)
+        }
+    }
+}
+
+@Composable
+private fun GraphBottomAction(label:String,caption:String,icon:ImageVector,onClick:()->Unit,modifier:Modifier,active:Boolean=false,enabled:Boolean=true){
+    val c=MaterialTheme.colorScheme
+    Surface(onClick=onClick,enabled=enabled,shape=RoundedCornerShape(14.dp),color=if(active)c.secondaryContainer else Color.Transparent,
+        modifier=modifier.height(52.dp).semantics{contentDescription=label}){
+        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+            val tint=if(!enabled)c.onSurface.copy(alpha=.35f)else if(active)c.onSecondaryContainer else c.onSurfaceVariant
+            Icon(icon,null,Modifier.size(21.dp),tint=tint)
+            Spacer(Modifier.height(2.dp))
+            Text(caption,style=MaterialTheme.typography.labelSmall,color=tint,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
     }
 }
